@@ -9,15 +9,34 @@
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
   <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-database-compat.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+  <style id="dynamic-theme-style"></style>
   <style>
     body { font-family: 'Inter', sans-serif; }
     .custom-scrollbar::-webkit-scrollbar { width: 6px; height: 6px; }
     .custom-scrollbar::-webkit-scrollbar-track { background: #f1f5f9; }
     .custom-scrollbar::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 9999px; }
     .custom-scrollbar::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+    @media print {
+      body * { visibility: hidden; }
+      #print-section, #print-section * { visibility: visible; }
+      #print-section {
+        position: absolute;
+        left: 0;
+        top: 0;
+        width: 100%;
+        display: block !important;
+        background: #ffffff;
+        color: #0f172a;
+      }
+      @page { size: A4; margin: 15mm; }
+    }
   </style>
 </head>
 <body class="bg-slate-50 text-slate-800 antialiased selection:bg-indigo-100 selection:text-indigo-700">
+
+  <!-- Print / PDF Container -->
+  <div id="print-section" class="hidden"></div>
 
   <!-- Toast Notification -->
   <div id="toast-container" class="fixed top-4 right-4 z-50 flex flex-col gap-2 max-w-sm w-full pointer-events-none"></div>
@@ -27,12 +46,12 @@
     <div class="w-full max-w-md bg-white rounded-2xl shadow-2xl overflow-hidden border border-slate-100">
       <div class="p-6 sm:p-8">
         <div class="flex items-center gap-3 mb-6">
-          <div class="w-12 h-12 rounded-xl bg-indigo-600 text-white flex items-center justify-center shadow-lg shadow-indigo-500/30">
-            <i class="fa-solid fa-truck-fast text-xl"></i>
+          <div id="login-logo-box" class="w-12 h-12 rounded-xl bg-indigo-600 text-white flex items-center justify-center shadow-lg shadow-indigo-500/30 overflow-hidden shrink-0">
+            <i id="login-app-icon" class="fa-solid fa-truck-fast text-xl"></i>
           </div>
           <div>
-            <h1 class="text-xl font-extrabold text-slate-900 tracking-tight">NRE SYSTEM</h1>
-            <p class="text-xs text-slate-500 font-medium">Operasional, Logistik & Keuangan</p>
+            <h1 id="login-app-name" class="text-xl font-extrabold text-slate-900 tracking-tight">NRE SYSTEM</h1>
+            <p id="login-app-subtitle" class="text-xs text-slate-500 font-medium">Operasional, Logistik & Keuangan</p>
           </div>
         </div>
 
@@ -71,11 +90,11 @@
     <aside id="sidebar" class="fixed md:sticky top-0 left-0 z-40 h-screen w-64 bg-slate-900 text-slate-300 flex flex-col transition-transform duration-300 -translate-x-full md:translate-x-0 shrink-0">
       <div class="p-5 flex items-center justify-between border-b border-slate-800">
         <div class="flex items-center gap-3">
-          <div class="w-9 h-9 rounded-xl bg-indigo-600 text-white flex items-center justify-center shadow">
-            <i class="fa-solid fa-truck-fast"></i>
+          <div id="sidebar-logo-box" class="w-9 h-9 rounded-xl bg-indigo-600 text-white flex items-center justify-center shadow overflow-hidden shrink-0">
+            <i id="sidebar-app-icon" class="fa-solid fa-truck-fast"></i>
           </div>
           <div>
-            <div class="font-bold text-white text-sm tracking-wide">NRE SYSTEM</div>
+            <div id="sidebar-app-name" class="font-bold text-white text-sm tracking-wide">NRE SYSTEM</div>
             <div id="user-role-badge" class="text-[10px] font-semibold uppercase tracking-wider text-indigo-400">ROLE</div>
           </div>
         </div>
@@ -182,11 +201,21 @@
 
   <script>
     // ==========================================
-    // 1. SEED DATA & PERSISTENCE (localStorage)
+    // 1. SEED DATA & PERSISTENCE (Firebase)
     // ==========================================
-    const STORAGE_KEY = 'NRE_SYSTEM_DB_V1';
-
     const DEFAULT_DB = {
+      SETTINGS: {
+        APP_NAME: 'NRE SYSTEM',
+        APP_SUBTITLE: 'Operasional, Logistik & Keuangan',
+        APP_ICON: 'fa-truck-fast',
+        APP_LOGO: '',
+        THEME_COLOR: 'indigo',
+        ROLE_MENUS: {
+          operasional: ['dashboard', 'do', 'kendaraan', 'driver', 'produk'],
+          finance: ['dashboard', 'customer', 'tujuan', 'invoice', 'pembayaran', 'pengeluaran', 'labarugi'],
+          owner: ['dashboard', 'do', 'kendaraan', 'driver', 'produk', 'customer', 'tujuan', 'invoice', 'pembayaran', 'pengeluaran', 'labarugi', 'audit']
+        }
+      },
       USERS: [
         { ID: 'USR-01', USERNAME: 'admin', PASSWORD_HASH: 'admin123', NAMA: 'Administrator Utama', ROLE: 'admin', STATUS: 'Aktif', CREATED_AT: '2025-01-01', LAST_LOGIN: '-' },
         { ID: 'USR-02', USERNAME: 'operasional', PASSWORD_HASH: 'ops123', NAMA: 'Budi Santoso (Ops)', ROLE: 'operasional', STATUS: 'Aktif', CREATED_AT: '2025-01-02', LAST_LOGIN: '-' },
@@ -260,11 +289,22 @@
     rtdb.on('value', (snapshot) => {
       const data = snapshot.val();
       if (data) {
-        // Pastikan array tetap terdefinisi jika kosong di Firebase
         Object.keys(DEFAULT_DB).forEach(k => {
-          DB[k] = data[k] ? (Array.isArray(data[k]) ? data[k] : Object.values(data[k])) : [];
+          if (k === 'SETTINGS') {
+            DB.SETTINGS = data.SETTINGS ? {
+              ...DEFAULT_DB.SETTINGS,
+              ...data.SETTINGS,
+              ROLE_MENUS: { ...DEFAULT_DB.SETTINGS.ROLE_MENUS, ...(data.SETTINGS.ROLE_MENUS || {}) }
+            } : JSON.parse(JSON.stringify(DEFAULT_DB.SETTINGS));
+          } else {
+            DB[k] = data[k] ? (Array.isArray(data[k]) ? data[k] : Object.values(data[k])) : [];
+          }
         });
-        if (currentUser) renderModule();
+        applyThemeSettings();
+        if (currentUser) {
+          renderSidebar();
+          renderModule();
+        }
       } else {
         rtdb.set(DEFAULT_DB);
       }
@@ -274,6 +314,63 @@
     let currentModule = 'dashboard';
     let editingId = null;
     let filters = { search: '', month: '', year: '', customer: '', tujuan: '', status: '' };
+
+    // ==========================================
+    // 1B. THEME & SETTINGS APPLIER
+    // ==========================================
+    const THEME_PALETTES = {
+      indigo:  { c600: '#4f46e5', c700: '#4338ca', c500: '#6366f1', c400: '#818cf8', c100: '#e0e7ff', c50: '#eef2ff' },
+      emerald: { c600: '#059669', c700: '#047857', c500: '#10b981', c400: '#34d399', c100: '#d1fae5', c50: '#ecfdf5' },
+      blue:    { c600: '#2563eb', c700: '#1d4ed8', c500: '#3b82f6', c400: '#60a5fa', c100: '#dbeafe', c50: '#eff6ff' },
+      rose:    { c600: '#e11d48', c700: '#be123c', c500: '#f43f5e', c400: '#fb7185', c100: '#ffe4e6', c50: '#fff1f2' },
+      amber:   { c600: '#d97706', c700: '#b45309', c500: '#f59e0b', c400: '#fbbf24', c100: '#fef3c7', c50: '#fffbeb' },
+      slate:   { c600: '#334155', c700: '#1e293b', c500: '#475569', c400: '#94a3b8', c100: '#f1f5f9', c50: '#f8fafc' }
+    };
+
+    function applyThemeSettings() {
+      const s = DB.SETTINGS || DEFAULT_DB.SETTINGS;
+      const loginName = document.getElementById('login-app-name');
+      const loginSub = document.getElementById('login-app-subtitle');
+      const loginBox = document.getElementById('login-logo-box');
+      const sideName = document.getElementById('sidebar-app-name');
+      const sideBox = document.getElementById('sidebar-logo-box');
+
+      if (loginName) loginName.textContent = s.APP_NAME || 'NRE SYSTEM';
+      if (loginSub) loginSub.textContent = s.APP_SUBTITLE || 'Operasional, Logistik & Keuangan';
+      if (loginBox) {
+        if (s.APP_LOGO) {
+          loginBox.innerHTML = `<img src="${s.APP_LOGO}" alt="Logo" class="w-full h-full object-contain bg-white p-0.5" />`;
+        } else {
+          loginBox.innerHTML = `<i id="login-app-icon" class="fa-solid ${s.APP_ICON || 'fa-truck-fast'} text-xl"></i>`;
+        }
+      }
+      if (sideName) sideName.textContent = s.APP_NAME || 'NRE SYSTEM';
+      if (sideBox) {
+        if (s.APP_LOGO) {
+          sideBox.innerHTML = `<img src="${s.APP_LOGO}" alt="Logo" class="w-full h-full object-contain bg-white p-0.5" />`;
+        } else {
+          sideBox.innerHTML = `<i id="sidebar-app-icon" class="fa-solid ${s.APP_ICON || 'fa-truck-fast'}"></i>`;
+        }
+      }
+      document.title = `${s.APP_NAME || 'NRE System'} - ${s.APP_SUBTITLE || 'Manajemen'}`;
+
+      const pal = THEME_PALETTES[s.THEME_COLOR] || THEME_PALETTES.indigo;
+      const styleEl = document.getElementById('dynamic-theme-style');
+      if (styleEl) {
+        styleEl.textContent = `
+          .bg-indigo-600 { background-color: ${pal.c600} !important; }
+          .hover\\:bg-indigo-700:hover { background-color: ${pal.c700} !important; }
+          .text-indigo-600 { color: ${pal.c600} !important; }
+          .text-indigo-700 { color: ${pal.c700} !important; }
+          .text-indigo-400 { color: ${pal.c400} !important; }
+          .bg-indigo-50 { background-color: ${pal.c50} !important; }
+          .bg-indigo-100 { background-color: ${pal.c100} !important; }
+          .border-indigo-100 { border-color: ${pal.c100} !important; }
+          .focus\\:ring-indigo-500:focus { --tw-ring-color: ${pal.c500} !important; }
+          .focus\\:border-indigo-500:focus { border-color: ${pal.c500} !important; }
+        `;
+      }
+    }
 
     // ==========================================
     // 2. HELPERS & FORMATTERS
@@ -359,7 +456,9 @@
     function resetDatabase() {
       DB = JSON.parse(JSON.stringify(DEFAULT_DB));
       saveDB();
+      applyThemeSettings();
       showToast('Data demo berhasil direset ke kondisi awal', 'info');
+      renderSidebar();
       renderModule();
     }
 
@@ -400,6 +499,7 @@
       document.getElementById('user-avatar').textContent = user.NAMA.charAt(0).toUpperCase();
 
       currentModule = 'dashboard';
+      applyThemeSettings();
       renderSidebar();
       renderModule();
       showToast(`Selamat datang, ${user.NAMA}!`, 'success');
@@ -513,8 +613,10 @@
       { id: 'invoice', label: 'Invoice', icon: 'fa-file-invoice-dollar', group: 'Finance' },
       { id: 'pembayaran', label: 'Pembayaran', icon: 'fa-money-bill-wave', group: 'Finance' },
       { id: 'pengeluaran', label: 'Pengeluaran', icon: 'fa-receipt', group: 'Finance' },
+      { id: 'labarugi', label: 'Laporan Laba Rugi', icon: 'fa-chart-line', group: 'Finance' },
       { id: 'users', label: 'Manajemen User', icon: 'fa-users-gear', group: 'Sistem', adminOnly: true },
-      { id: 'audit', label: 'Log Aktivitas', icon: 'fa-clock-rotate-left', group: 'Sistem', adminOnly: true }
+      { id: 'audit', label: 'Log Aktivitas', icon: 'fa-clock-rotate-left', group: 'Sistem', adminOnly: true },
+      { id: 'settings', label: 'Pengaturan Tema & Role', icon: 'fa-sliders', group: 'Sistem', superAdminOnly: true }
     ];
 
     function toggleSidebar() {
@@ -526,10 +628,16 @@
 
     function renderSidebar() {
       const nav = document.getElementById('sidebar-nav');
+      const roleMenus = (DB.SETTINGS && DB.SETTINGS.ROLE_MENUS) ? DB.SETTINGS.ROLE_MENUS : DEFAULT_DB.SETTINGS.ROLE_MENUS;
+      const allowedForRole = currentUser.ROLE === 'admin' ? null : (roleMenus[currentUser.ROLE] || null);
+
       let html = '';
       let lastGroup = '';
       MENU_ITEMS.forEach(item => {
+        if (item.superAdminOnly && currentUser.ROLE !== 'admin') return;
         if (item.adminOnly && currentUser.ROLE !== 'admin' && currentUser.ROLE !== 'owner') return;
+        if (allowedForRole && !allowedForRole.includes(item.id)) return;
+
         if (item.group !== lastGroup) {
           html += `<div class="px-3 pt-4 pb-1 text-[10px] font-bold uppercase tracking-wider text-slate-500">${item.group}</div>`;
           lastGroup = item.group;
@@ -707,7 +815,7 @@
           { key: 'ID_DRIVER', label: 'Driver', type: 'select_driver', required: true },
           { key: 'KAPASITAS_MOBIL', label: 'Kapasitas Mobil (Liter)', type: 'number', readonly: true },
           { key: 'KAPASITAS_TANGKI', label: 'Kapasitas Tangki (Liter)', type: 'number', readonly: true },
-          { key: 'JUMLAH_AKTUAL', label: 'Jumlah Aktual Pengisian', type: 'number', required: true },
+          { key: 'JUMLAH_AKTUAL', label: 'Jumlah Aktual Pengisian (Liter)', type: 'number', step: 'any', required: true },
           { key: 'SATUAN', label: 'Satuan', type: 'select', options: ['Liter', 'KL', 'Drum', 'Kg'], required: true },
           { key: 'BIAYA_OPERASIONAL', label: 'Biaya Operasional / Uang Jalan (Rp)', type: 'number', required: true },
           { key: 'STATUS', label: 'Status DO', type: 'select', options: ['Draft', 'Dalam Perjalanan', 'Selesai', 'Dibatalkan'], required: true },
@@ -747,7 +855,7 @@
           { key: 'SISA_TAGIHAN', label: 'Sisa', format: v => formatRupiah(v) },
           { key: 'STATUS', label: 'Status', type: 'badge' }
         ],
-        fields: [] // Uses custom Invoice Builder Modal
+        fields: []
       },
       pembayaran: {
         title: 'Pembayaran Invoice', subtitle: 'Pencatatan pelunasan tagihan customer', tableKey: 'PEMBAYARAN', idKey: 'ID_PEMBAYARAN',
@@ -801,10 +909,22 @@
         renderDashboard(main);
         return;
       }
+      if (currentModule === 'labarugi') {
+        document.getElementById('page-title').textContent = 'Laporan Laba Rugi';
+        document.getElementById('page-subtitle').textContent = 'Analisis pendapatan, pengeluaran per kategori & profitabilitas';
+        renderLabaRugi(main);
+        return;
+      }
       if (currentModule === 'audit') {
         document.getElementById('page-title').textContent = 'Log Aktivitas & Login';
         document.getElementById('page-subtitle').textContent = 'Riwayat login dan perubahan data sistem';
         renderAuditModule(main);
+        return;
+      }
+      if (currentModule === 'settings') {
+        document.getElementById('page-title').textContent = 'Pengaturan Tema & Role';
+        document.getElementById('page-subtitle').textContent = 'Kustomisasi nama, ikon, warna tema, dan hak akses menu per role';
+        renderSettingsModule(main);
         return;
       }
       const cfg = MODULE_CONFIG[currentModule];
@@ -817,111 +937,277 @@
       renderTableModule(main, cfg);
     }
 
-    function renderDashboard(container) {
-      const totalDO = DB.DO.length;
-      const doSelesai = DB.DO.filter(d => d.STATUS === 'Selesai').length;
-      const totalTagihan = DB.INVOICE.reduce((s, i) => s + Number(i.TOTAL_INVOICE || 0), 0);
-      const sisaTagihan = DB.INVOICE.reduce((s, i) => s + Number(i.SISA_TAGIHAN || 0), 0);
-      const totalPengeluaran = DB.PENGELUARAN.reduce((s, p) => s + Number(p.JUMLAH || 0), 0);
-
-      // Cek dokumen hampir kadaluarsa (< 30 hari dari 2026-12-03)
-      const today = new Date('2026-12-03');
-      const alerts = [];
-      DB.MASTER_KENDARAAN.forEach(k => {
-        ['KIM', 'STNK', 'KEUR', 'TERA', 'KPS'].forEach(doc => {
-          const val = k['MASA_BERLAKU_' + doc];
-          if (val) {
-            const diff = Math.ceil((new Date(val) - today) / (1000 * 60 * 60 * 24));
-            if (diff <= 30) alerts.push({ type: 'Armada', name: k.NO_POLISI, doc, date: val, diff });
-          }
-        });
-      });
-      DB.MASTER_DRIVER.forEach(d => {
-        ['SIM', 'HSSE', 'ID_CARD'].forEach(doc => {
-          const val = d['MASA_BERLAKU_' + doc];
-          if (val) {
-            const diff = Math.ceil((new Date(val) - today) / (1000 * 60 * 60 * 24));
-            if (diff <= 30) alerts.push({ type: 'Driver', name: d.NAMA_DRIVER, doc, date: val, diff });
-          }
-        });
-      });
+    function renderSettingsModule(container) {
+      if (currentUser.ROLE !== 'admin') {
+        container.innerHTML = `<div class="p-8 text-center text-rose-600 font-semibold">Hanya Admin yang dapat mengakses pengaturan ini.</div>`;
+        return;
+      }
+      const s = DB.SETTINGS || DEFAULT_DB.SETTINGS;
+      const icons = ['fa-truck-fast', 'fa-gas-pump', 'fa-oil-can', 'fa-ship', 'fa-warehouse', 'fa-building', 'fa-bolt', 'fa-shield-halved'];
+      const themes = [
+        { id: 'indigo', label: 'Indigo (Default)', bg: 'bg-indigo-600' },
+        { id: 'emerald', label: 'Emerald (Hijau)', bg: 'bg-emerald-600' },
+        { id: 'blue', label: 'Blue (Biru)', bg: 'bg-blue-600' },
+        { id: 'rose', label: 'Rose (Merah)', bg: 'bg-rose-600' },
+        { id: 'amber', label: 'Amber (Kuning)', bg: 'bg-amber-600' },
+        { id: 'slate', label: 'Slate (Gelap)', bg: 'bg-slate-700' }
+      ];
+      const roles = [
+        { id: 'operasional', label: 'Role Operasional' },
+        { id: 'finance', label: 'Role Finance' },
+        { id: 'owner', label: 'Role Owner' }
+      ];
+      const configurableMenus = MENU_ITEMS.filter(m => !m.superAdminOnly);
 
       container.innerHTML = `
-        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
-          <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm">
-            <div class="flex items-center justify-between mb-2">
-              <span class="text-xs font-semibold text-slate-500 uppercase">Total DO</span>
-              <span class="w-8 h-8 rounded-xl bg-indigo-50 text-indigo-600 flex items-center justify-center"><i class="fa-solid fa-truck-ramp-box"></i></span>
+        <form onsubmit="saveThemeSettings(event)" class="space-y-6 max-w-4xl">
+          <div class="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm space-y-4">
+            <h3 class="text-sm font-bold text-slate-900 border-b border-slate-100 pb-2">1. Identitas & Tampilan Aplikasi</h3>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div>
+              <label class="block text-xs font-semibold text-slate-600 mb-2">Logo Perusahaan (Unggah dari Perangkat)</label>
+              <div class="flex flex-wrap items-center gap-4">
+                <div id="set-logo-preview" class="w-14 h-14 rounded-xl border border-slate-200 bg-slate-50 flex items-center justify-center overflow-hidden shrink-0">
+                  ${s.APP_LOGO
+                    ? `<img src="${s.APP_LOGO}" alt="Logo" class="w-full h-full object-contain bg-white p-0.5" />`
+                    : `<i class="fa-solid ${s.APP_ICON || 'fa-truck-fast'} text-xl text-slate-400"></i>`
+                  }
+                </div>
+                <div class="flex flex-wrap items-center gap-2">
+                  <label class="cursor-pointer px-3 py-2 rounded-xl border border-slate-200 hover:bg-slate-50 text-xs font-semibold text-slate-700 transition inline-flex items-center gap-1.5">
+                    <i class="fa-solid fa-upload text-indigo-600"></i> Pilih Gambar
+                    <input type="file" accept="image/*" onchange="handleLogoUpload(event)" class="hidden" />
+                  </label>
+                  <button type="button" onclick="clearUploadedLogo()" class="px-3 py-2 rounded-xl border border-rose-200 text-rose-600 hover:bg-rose-50 text-xs font-semibold transition">
+                    Hapus Logo
+                  </button>
+                </div>
+              </div>
+              <input type="hidden" id="set-app-logo" value="${s.APP_LOGO || ''}" />
+              <p class="text-[11px] text-slate-400 mt-1">Jika logo diunggah, logo akan menggantikan ikon default pada halaman login & sidebar.</p>
             </div>
-            <div class="text-2xl font-extrabold text-slate-900">${totalDO}</div>
-            <div class="text-xs text-emerald-600 font-medium mt-1">${doSelesai} DO Selesai</div>
+
+            <div>
+              <label class="block text-xs font-semibold text-slate-600 mb-2">Pilih Ikon Default (Jika Tanpa Logo)</label>
+              <div class="flex flex-wrap gap-2">
+                ${icons.map(ic => `
+                  <label class="cursor-pointer">
+                    <input type="radio" name="set-app-icon" value="${ic}" ${s.APP_ICON === ic ? 'checked' : ''} class="peer hidden" />
+                    <div class="w-11 h-11 rounded-xl border border-slate-200 flex items-center justify-center text-slate-600 peer-checked:bg-indigo-600 peer-checked:text-white peer-checked:border-indigo-600 transition">
+                      <i class="fa-solid ${ic} text-lg"></i>
+                    </div>
+                  </label>
+                `).join('')}
+              </div>
+            </div>
+
+            <div>
+              <label class="block text-xs font-semibold text-slate-600 mb-2">Pilih Warna Tema</label>
+              <div class="flex flex-wrap gap-2">
+                ${themes.map(t => `
+                  <label class="cursor-pointer">
+                    <input type="radio" name="set-theme-color" value="${t.id}" ${s.THEME_COLOR === t.id ? 'checked' : ''} class="peer hidden" />
+                    <div class="px-3 py-2 rounded-xl border border-slate-200 flex items-center gap-2 text-xs font-semibold text-slate-700 peer-checked:border-slate-900 peer-checked:bg-slate-100 transition">
+                      <span class="w-4 h-4 rounded-full ${t.bg}"></span>
+                      <span>${t.label}</span>
+                    </div>
+                  </label>
+                `).join('')}
+              </div>
+            </div>
           </div>
-          <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm">
-            <div class="flex items-center justify-between mb-2">
-              <span class="text-xs font-semibold text-slate-500 uppercase">Total Invoice</span>
-              <span class="w-8 h-8 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center"><i class="fa-solid fa-file-invoice-dollar"></i></span>
+
+          <div class="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm space-y-4">
+            <h3 class="text-sm font-bold text-slate-900 border-b border-slate-100 pb-2">2. Pengaturan Menu per Role</h3>
+            <p class="text-xs text-slate-500">Centang menu yang diizinkan tampil untuk masing-masing role. (Role Admin selalu memiliki akses penuh).</p>
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+              ${roles.map(r => {
+                const activeList = (s.ROLE_MENUS && s.ROLE_MENUS[r.id]) ? s.ROLE_MENUS[r.id] : [];
+                return `
+                  <div class="p-4 rounded-xl bg-slate-50 border border-slate-200">
+                    <h4 class="text-xs font-bold text-slate-800 uppercase mb-3">${r.label}</h4>
+                    <div class="space-y-2">
+                      ${configurableMenus.map(m => `
+                        <label class="flex items-center gap-2 text-xs text-slate-700 cursor-pointer">
+                          <input type="checkbox" class="role-menu-cb rounded" data-role="${r.id}" value="${m.id}" ${activeList.includes(m.id) ? 'checked' : ''} />
+                          <span>${m.label}</span>
+                        </label>
+                      `).join('')}
+                    </div>
+                  </div>
+                `;
+              }).join('')}
             </div>
-            <div class="text-xl font-extrabold text-slate-900">${formatRupiah(totalTagihan)}</div>
-            <div class="text-xs text-slate-500 mt-1">${DB.INVOICE.length} Dokumen Tagihan</div>
           </div>
-          <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm">
-            <div class="flex items-center justify-between mb-2">
-              <span class="text-xs font-semibold text-slate-500 uppercase">Piutang (Sisa)</span>
-              <span class="w-8 h-8 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center"><i class="fa-solid fa-hourglass-half"></i></span>
-            </div>
-            <div class="text-xl font-extrabold text-amber-600">${formatRupiah(sisaTagihan)}</div>
-            <div class="text-xs text-slate-500 mt-1">Belum terbayar</div>
+
+          <div class="flex justify-end gap-3">
+            <button type="button" onclick="saveThemeSettings(event)" class="px-6 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold shadow-sm transition">
+              <i class="fa-solid fa-floppy-disk mr-1.5"></i> Simpan Pengaturan
+            </button>
           </div>
-          <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm">
-            <div class="flex items-center justify-between mb-2">
-              <span class="text-xs font-semibold text-slate-500 uppercase">Total Pengeluaran</span>
-              <span class="w-8 h-8 rounded-xl bg-rose-50 text-rose-600 flex items-center justify-center"><i class="fa-solid fa-receipt"></i></span>
+        </form>
+      `;
+    }
+
+    function handleLogoUpload(e) {
+      const file = e.target.files && e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = function(evt) {
+        const img = new Image();
+        img.onload = function() {
+          const canvas = document.createElement('canvas');
+          const maxSize = 200;
+          let w = img.width;
+          let h = img.height;
+          if (w > h && w > maxSize) { h = Math.round(h * maxSize / w); w = maxSize; }
+          else if (h > maxSize) { w = Math.round(w * maxSize / h); h = maxSize; }
+          canvas.width = w;
+          canvas.height = h;
+          const ctx = canvas.getContext('2d');
+          ctx.drawImage(img, 0, 0, w, h);
+          const dataUrl = canvas.toDataURL('image/png', 0.85);
+          const hiddenInput = document.getElementById('set-app-logo');
+          const preview = document.getElementById('set-logo-preview');
+          if (hiddenInput) hiddenInput.value = dataUrl;
+          if (preview) preview.innerHTML = `<img src="${dataUrl}" alt="Logo" class="w-full h-full object-contain bg-white p-0.5" />`;
+          showToast('Logo siap disimpan! Klik Simpan Pengaturan.', 'info');
+        };
+        img.src = evt.target.result;
+      };
+      reader.readAsDataURL(file);
+    }
+
+    function clearUploadedLogo() {
+      const hiddenInput = document.getElementById('set-app-logo');
+      const preview = document.getElementById('set-logo-preview');
+      const iconEl = document.querySelector('input[name="set-app-icon"]:checked');
+      const iconCls = iconEl ? iconEl.value : 'fa-truck-fast';
+      if (hiddenInput) hiddenInput.value = '';
+      if (preview) preview.innerHTML = `<i class="fa-solid ${iconCls} text-xl text-slate-400"></i>`;
+      showToast('Logo dihapus. Klik Simpan Pengaturan untuk menerapkan.', 'info');
+    }
+
+    function saveThemeSettings(e) {
+      if (e) e.preventDefault();
+      const appNameEl = document.getElementById('set-app-name');
+      const appSubEl = document.getElementById('set-app-subtitle');
+      const appLogoEl = document.getElementById('set-app-logo');
+      const appName = appNameEl ? appNameEl.value.trim() : 'NRE SYSTEM';
+      const appSub = appSubEl ? appSubEl.value.trim() : 'Operasional, Logistik & Keuangan';
+      const appLogo = appLogoEl ? appLogoEl.value : '';
+      const iconEl = document.querySelector('input[name="set-app-icon"]:checked');
+      const themeEl = document.querySelector('input[name="set-theme-color"]:checked');
+
+      const roleMenus = { operasional: [], finance: [], owner: [] };
+      document.querySelectorAll('.role-menu-cb:checked').forEach(cb => {
+        const r = cb.dataset.role;
+        if (roleMenus[r]) roleMenus[r].push(cb.value);
+      });
+
+      DB.SETTINGS = {
+        APP_NAME: appName || 'NRE SYSTEM',
+        APP_SUBTITLE: appSub || 'Operasional, Logistik & Keuangan',
+        APP_ICON: iconEl ? iconEl.value : 'fa-truck-fast',
+        APP_LOGO: appLogo,
+        THEME_COLOR: themeEl ? themeEl.value : 'indigo',
+        ROLE_MENUS: roleMenus
+      };
+      saveDB();
+      applyThemeSettings();
+      renderSidebar();
+      addAuditLog('UPDATE', 'SETTINGS', 'THEME_ROLE', 'Admin memperbarui tema, logo & hak akses menu role');
+      showToast('Pengaturan tema & role berhasil disimpan!');
+    }
+
+    // ==========================================
+    // 7. DASHBOARD, LABA RUGI, AUDIT & TABLE RENDERERS
+    // ==========================================
+    function renderDashboard(container) {
+      const totalDO = DB.DO.length;
+      const totalInvoice = DB.INVOICE.reduce((s, x) => s + Number(x.TOTAL_INVOICE || 0), 0);
+      const totalDibayar = DB.INVOICE.reduce((s, x) => s + Number(x.TOTAL_DIBAYAR || 0), 0);
+      const totalPiutang = DB.INVOICE.reduce((s, x) => s + Number(x.SISA_TAGIHAN || 0), 0);
+      const totalPengeluaran = DB.PENGELUARAN.reduce((s, x) => s + Number(x.JUMLAH || 0), 0);
+
+      container.innerHTML = `
+        <div class="space-y-6">
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+            <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm">
+              <div class="text-xs font-semibold text-slate-500 uppercase">Total Delivery Order</div>
+              <div class="text-2xl font-extrabold text-slate-900 mt-1">${totalDO} <span class="text-xs font-medium text-slate-400">DO</span></div>
             </div>
-            <div class="text-xl font-extrabold text-rose-600">${formatRupiah(totalPengeluaran)}</div>
-            <div class="text-xs text-slate-500 mt-1">${DB.PENGELUARAN.length} Transaksi Biaya</div>
+            <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm">
+              <div class="text-xs font-semibold text-slate-500 uppercase">Total Tagihan (Invoice)</div>
+              <div class="text-xl font-extrabold text-indigo-600 mt-1">${formatRupiah(totalInvoice)}</div>
+            </div>
+            <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm">
+              <div class="text-xs font-semibold text-slate-500 uppercase">Sisa Piutang</div>
+              <div class="text-xl font-extrabold text-amber-600 mt-1">${formatRupiah(totalPiutang)}</div>
+            </div>
+            <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm">
+              <div class="text-xs font-semibold text-slate-500 uppercase">Total Pengeluaran</div>
+              <div class="text-xl font-extrabold text-rose-600 mt-1">${formatRupiah(totalPengeluaran)}</div>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+            <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm">
+              <h3 class="text-sm font-bold text-slate-900 mb-3">Delivery Order Terbaru</h3>
+              <div class="space-y-2">
+                ${DB.DO.slice(0, 5).map(d => `
+                  <div class="flex items-center justify-between p-3 rounded-xl bg-slate-50 border border-slate-100 text-xs">
+                    <div>
+                      <div class="font-bold text-slate-800">${d.NO_DO}</div>
+                      <div class="text-slate-500">${getCustomerName(d.ID_CUSTOMER)} • ${getTujuanName(d.ID_TUJUAN)}</div>
+                    </div>
+                    <span class="px-2.5 py-1 rounded-full font-semibold ${d.STATUS === 'Selesai' ? 'bg-emerald-100 text-emerald-700' : 'bg-amber-100 text-amber-700'}">${d.STATUS}</span>
+                  </div>
+                `).join('') || '<div class="text-xs text-slate-400">Belum ada data DO.</div>'}
+              </div>
+            </div>
+
+            <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm">
+              <h3 class="text-sm font-bold text-slate-900 mb-3">Invoice Terbaru</h3>
+              <div class="space-y-2">
+                ${DB.INVOICE.slice(0, 5).map(inv => `
+                  <div class="flex items-center justify-between p-3 rounded-xl bg-slate-50 border border-slate-100 text-xs">
+                    <div>
+                      <div class="font-bold text-slate-800">${inv.NO_INVOICE}</div>
+                      <div class="text-slate-500">${getCustomerName(inv.ID_CUSTOMER)} • ${formatRupiah(inv.TOTAL_INVOICE)}</div>
+                    </div>
+                    <span class="px-2.5 py-1 rounded-full font-semibold ${inv.STATUS === 'Lunas' ? 'bg-emerald-100 text-emerald-700' : 'bg-rose-100 text-rose-700'}">${inv.STATUS}</span>
+                  </div>
+                `).join('') || '<div class="text-xs text-slate-400">Belum ada data Invoice.</div>'}
+              </div>
+            </div>
           </div>
         </div>
+      `;
+    }
 
-        <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
-          <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5">
-            <h3 class="text-sm font-bold text-slate-900 mb-3 flex items-center gap-2">
-              <i class="fa-solid fa-triangle-exclamation text-amber-500"></i> Peringatan Masa Berlaku Dokumen (≤ 30 Hari)
-            </h3>
-            ${alerts.length === 0 ? '<p class="text-xs text-slate-400 py-4">Semua dokumen armada dan driver masih berlaku aman.</p>' : `
-              <div class="space-y-2 max-h-64 overflow-y-auto custom-scrollbar">
-                ${alerts.map(a => `
-                  <div class="flex items-center justify-between p-3 rounded-xl bg-amber-50/70 border border-amber-100 text-xs">
-                    <div>
-                      <span class="font-bold text-slate-800">${a.type}: ${a.name}</span>
-                      <span class="text-slate-500 ml-1">(${a.doc})</span>
-                    </div>
-                    <span class="font-bold ${a.diff < 0 ? 'text-rose-600' : 'text-amber-700'}">
-                      ${a.diff < 0 ? 'Expired' : a.diff + ' hari lagi'} (${a.date})
-                    </span>
-                  </div>
-                `).join('')}
-              </div>
-            `}
-          </div>
+    function renderLabaRugi(container) {
+      const totalPendapatan = DB.INVOICE.reduce((s, x) => s + Number(x.TOTAL_INVOICE || 0), 0);
+      const totalKasMasuk = DB.PEMBAYARAN.reduce((s, x) => s + Number(x.JUMLAH_BAYAR || 0), 0);
+      const totalPengeluaran = DB.PENGELUARAN.reduce((s, x) => s + Number(x.JUMLAH || 0), 0);
+      const labaAkrual = totalPendapatan - totalPengeluaran;
 
-          <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5">
-            <h3 class="text-sm font-bold text-slate-900 mb-3 flex items-center gap-2">
-              <i class="fa-solid fa-clock-rotate-left text-indigo-500"></i> Aktivitas Terbaru
-            </h3>
-            ${DB.AUDIT_LOG.length === 0 ? '<p class="text-xs text-slate-400 py-4">Belum ada aktivitas tercatat pada sesi ini.</p>' : `
-              <div class="space-y-2 max-h-64 overflow-y-auto custom-scrollbar">
-                ${DB.AUDIT_LOG.slice(0, 8).map(l => `
-                  <div class="flex items-start justify-between p-2.5 rounded-xl bg-slate-50 border border-slate-100 text-xs">
-                    <div>
-                      <span class="font-bold text-indigo-700">${l.AKSI}</span>
-                      <span class="text-slate-600">di ${l.MODUL} (${l.ID_REFERENSI})</span>
-                      <div class="text-[11px] text-slate-400">${l.DESKRIPSI}</div>
-                    </div>
-                    <span class="text-[10px] text-slate-400 whitespace-nowrap ml-2">${l.WAKTU}</span>
-                  </div>
-                `).join('')}
-              </div>
-            `}
+      container.innerHTML = `
+        <div class="space-y-6">
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+            <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm">
+              <div class="text-xs font-semibold text-slate-500 uppercase">Total Pendapatan (Invoice)</div>
+              <div class="text-xl font-extrabold text-emerald-600 mt-1">${formatRupiah(totalPendapatan)}</div>
+              <div class="text-[11px] text-slate-400 mt-1">Kas Masuk: ${formatRupiah(totalKasMasuk)}</div>
+            </div>
+            <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm">
+              <div class="text-xs font-semibold text-slate-500 uppercase">Total Pengeluaran</div>
+              <div class="text-xl font-extrabold text-rose-600 mt-1">${formatRupiah(totalPengeluaran)}</div>
+            </div>
+            <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm">
+              <div class="text-xs font-semibold text-slate-500 uppercase">Laba / Rugi Bersih</div>
+              <div class="text-xl font-extrabold ${labaAkrual >= 0 ? 'text-indigo-600' : 'text-rose-600'} mt-1">${formatRupiah(labaAkrual)}</div>
+            </div>
           </div>
         </div>
       `;
@@ -929,803 +1215,490 @@
 
     function renderAuditModule(container) {
       container.innerHTML = `
-        <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
-          <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5">
-            <h3 class="text-sm font-bold text-slate-900 mb-3">Riwayat Login</h3>
-            <div class="overflow-x-auto">
-              <table class="w-full text-left text-xs">
-                <thead class="bg-slate-50 text-slate-500 uppercase">
-                  <tr><th class="p-2.5">User</th><th class="p-2.5">Role</th><th class="p-2.5">Waktu</th><th class="p-2.5">Status</th></tr>
-                </thead>
-                <tbody class="divide-y divide-slate-100">
-                  ${DB.LOG_LOGIN.map(l => `<tr><td class="p-2.5 font-semibold">${l.NAMA}</td><td class="p-2.5 uppercase">${l.ROLE}</td><td class="p-2.5">${l.WAKTU_LOGIN}</td><td class="p-2.5 text-emerald-600 font-bold">${l.STATUS_LOGIN}</td></tr>`).join('') || '<tr><td colspan="4" class="p-4 text-center text-slate-400">Belum ada data</td></tr>'}
-                </tbody>
-              </table>
-            </div>
-          </div>
-          <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5">
-            <h3 class="text-sm font-bold text-slate-900 mb-3">Audit Trail Perubahan Data</h3>
-            <div class="overflow-x-auto">
-              <table class="w-full text-left text-xs">
-                <thead class="bg-slate-50 text-slate-500 uppercase">
-                  <tr><th class="p-2.5">User</th><th class="p-2.5">Aksi</th><th class="p-2.5">Modul</th><th class="p-2.5">Deskripsi</th></tr>
-                </thead>
-                <tbody class="divide-y divide-slate-100">
-                  ${DB.AUDIT_LOG.map(a => `<tr><td class="p-2.5 font-semibold">${a.USERNAME}</td><td class="p-2.5 font-bold text-indigo-600">${a.AKSI}</td><td class="p-2.5">${a.MODUL}</td><td class="p-2.5">${a.DESKRIPSI}</td></tr>`).join('') || '<tr><td colspan="4" class="p-4 text-center text-slate-400">Belum ada data</td></tr>'}
-                </tbody>
-              </table>
-            </div>
-          </div>
-        </div>
-      `;
-    }
-
-    function getFilteredData(cfg) {
-      let data = [...(DB[cfg.tableKey] || [])];
-      if (filters.search) {
-        const q = filters.search.toLowerCase();
-        data = data.filter(row => Object.values(row).some(v => String(v).toLowerCase().includes(q)));
-      }
-      if (cfg.dateKey && (filters.month || filters.year)) {
-        data = data.filter(row => {
-          const d = row[cfg.dateKey] || '';
-          if (!d) return false;
-          const [y, m] = d.split('-');
-          if (filters.year && y !== filters.year) return false;
-          if (filters.month && m !== filters.month) return false;
-          return true;
-        });
-      }
-      if (cfg.hasCustomerFilter && filters.customer) {
-        data = data.filter(row => row.ID_CUSTOMER === filters.customer);
-      }
-      if (cfg.hasTujuanFilter && filters.tujuan) {
-        data = data.filter(row => row.ID_TUJUAN === filters.tujuan);
-      }
-      if (cfg.statusOptions && filters.status) {
-        data = data.filter(row => row.STATUS === filters.status);
-      }
-      return data;
-    }
-
-    function renderTableModule(container, cfg) {
-      const data = getFilteredData(cfg);
-      const allowAdd = canCRUD(currentModule);
-
-      let filterHtml = `
-        <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm mb-4 space-y-3">
-          <div class="flex flex-wrap items-center justify-between gap-3">
-            <div class="relative flex-1 min-w-[200px]">
-              <i class="fa-solid fa-magnifying-glass absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 text-xs"></i>
-              <input type="text" value="${filters.search}" oninput="updateFilter('search', this.value)" placeholder="Cari data..."
-                class="w-full pl-9 pr-4 py-2 rounded-xl border border-slate-200 text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500" />
-            </div>
-            <div class="flex items-center gap-2">
-              <button onclick="exportCSV('${currentModule}')" class="px-3 py-2 rounded-xl border border-slate-200 hover:bg-slate-50 text-slate-700 text-xs font-semibold flex items-center gap-1.5 transition">
-                <i class="fa-solid fa-file-csv text-emerald-600"></i> Ekspor CSV
-              </button>
-              ${allowAdd ? `
-                <button onclick="openFormModal('${currentModule}')" class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold shadow-sm flex items-center gap-1.5 transition">
-                  <i class="fa-solid fa-plus"></i> Tambah Data
-                </button>
-              ` : ''}
-            </div>
-          </div>
-          <div class="flex flex-wrap items-center gap-2 pt-2 border-t border-slate-100">
-            ${cfg.dateKey ? `
-              <select onchange="updateFilter('month', this.value)" class="px-3 py-1.5 rounded-xl border border-slate-200 text-xs bg-slate-50">
-                <option value="">Semua Bulan</option>
-                ${['01','02','03','04','05','06','07','08','09','10','11','12'].map(m => `<option value="${m}" ${filters.month===m?'selected':''}>Bulan ${m}</option>`).join('')}
-              </select>
-              <select onchange="updateFilter('year', this.value)" class="px-3 py-1.5 rounded-xl border border-slate-200 text-xs bg-slate-50">
-                <option value="">Semua Tahun</option>
-                ${['2025','2026','2027'].map(y => `<option value="${y}" ${filters.year===y?'selected':''}>${y}</option>`).join('')}
-              </select>
-            ` : ''}
-            ${cfg.hasCustomerFilter ? `
-              <select onchange="updateFilter('customer', this.value)" class="px-3 py-1.5 rounded-xl border border-slate-200 text-xs bg-slate-50">
-                <option value="">Semua Customer</option>
-                ${DB.MASTER_CUSTOMER.map(c => `<option value="${c.ID_CUSTOMER}" ${filters.customer===c.ID_CUSTOMER?'selected':''}>${c.NAMA_CUSTOMER}</option>`).join('')}
-              </select>
-            ` : ''}
-            ${cfg.hasTujuanFilter ? `
-              <select onchange="updateFilter('tujuan', this.value)" class="px-3 py-1.5 rounded-xl border border-slate-200 text-xs bg-slate-50">
-                <option value="">Semua Tujuan</option>
-                ${DB.MASTER_TUJUAN.map(t => `<option value="${t.ID_TUJUAN}" ${filters.tujuan===t.ID_TUJUAN?'selected':''}>${t.NAMA_TUJUAN}</option>`).join('')}
-              </select>
-            ` : ''}
-            ${cfg.statusOptions ? `
-              <select onchange="updateFilter('status', this.value)" class="px-3 py-1.5 rounded-xl border border-slate-200 text-xs bg-slate-50">
-                <option value="">Semua Status</option>
-                ${cfg.statusOptions.map(s => `<option value="${s}" ${filters.status===s?'selected':''}>${s}</option>`).join('')}
-              </select>
-            ` : ''}
-            <button onclick="resetFilters()" class="px-3 py-1.5 rounded-xl text-xs font-semibold text-slate-500 hover:text-indigo-600">Reset Filter</button>
-          </div>
-        </div>
-      `;
-
-      const badgeColor = (val) => {
-        if (['Aktif', 'Selesai', 'Lunas', 'admin'].includes(val)) return 'bg-emerald-100 text-emerald-700';
-        if (['Dalam Perjalanan', 'Sebagian', 'Maintenance', 'operasional', 'finance'].includes(val)) return 'bg-amber-100 text-amber-700';
-        if (['Nonaktif', 'Dibatalkan', 'Belum Bayar'].includes(val)) return 'bg-rose-100 text-rose-700';
-        return 'bg-slate-100 text-slate-700';
-      };
-
-      let tableHtml = `
         <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+          <div class="p-4 border-b border-slate-100 font-bold text-sm text-slate-800">Riwayat Aktivitas Sistem</div>
           <div class="overflow-x-auto">
             <table class="w-full text-left text-xs">
-              <thead class="bg-slate-50 text-slate-600 uppercase font-bold border-b border-slate-200">
+              <thead class="bg-slate-50 text-slate-600 uppercase">
                 <tr>
-                  ${cfg.columns.map(c => `<th class="px-4 py-3 whitespace-nowrap">${c.label}</th>`).join('')}
-                  <th class="px-4 py-3 text-right whitespace-nowrap">Aksi</th>
+                  <th class="px-4 py-3">Waktu</th>
+                  <th class="px-4 py-3">User</th>
+                  <th class="px-4 py-3">Aksi</th>
+                  <th class="px-4 py-3">Modul</th>
+                  <th class="px-4 py-3">Deskripsi</th>
                 </tr>
               </thead>
               <tbody class="divide-y divide-slate-100">
-                ${data.length === 0 ? `<tr><td colspan="${cfg.columns.length + 1}" class="px-4 py-8 text-center text-slate-400">Tidak ada data ditemukan.</td></tr>` :
-                  data.map(row => {
-                    const id = row[cfg.idKey];
-                    const allowEdit = canEditRow(currentModule, row);
-                    const allowDel = canDeleteRow(currentModule, row);
-                    return `
-                      <tr class="hover:bg-slate-50/80 transition">
-                        ${cfg.columns.map(c => {
-                          const raw = row[c.key];
-                          if (c.type === 'badge') {
-                            return `<td class="px-4 py-3 whitespace-nowrap"><span class="px-2.5 py-1 rounded-full text-[11px] font-bold ${badgeColor(raw)}">${raw || '-'}</span></td>`;
-                          }
-                          const val = c.format ? c.format(raw, row) : (raw ?? '-');
-                          return `<td class="px-4 py-3 whitespace-nowrap font-medium text-slate-700">${val}</td>`;
-                        }).join('')}
-                        <td class="px-4 py-3 whitespace-nowrap text-right space-x-1">
-                          <button onclick="openDetailModal('${currentModule}', '${id}')" title="Rincian" class="p-1.5 rounded-lg text-slate-500 hover:text-indigo-600 hover:bg-indigo-50 transition"><i class="fa-solid fa-eye"></i></button>
-                          ${allowEdit ? `<button onclick="openFormModal('${currentModule}', '${id}')" title="Edit" class="p-1.5 rounded-lg text-slate-500 hover:text-amber-600 hover:bg-amber-50 transition"><i class="fa-solid fa-pen-to-square"></i></button>` : ''}
-                          ${allowDel ? `<button onclick="confirmDelete('${currentModule}', '${id}')" title="Hapus" class="p-1.5 rounded-lg text-slate-500 hover:text-rose-600 hover:bg-rose-50 transition"><i class="fa-solid fa-trash"></i></button>` : ''}
-                        </td>
-                      </tr>
-                    `;
-                  }).join('')
-                }
+                ${DB.AUDIT_LOG.map(a => `
+                  <tr>
+                    <td class="px-4 py-3 text-slate-500">${a.WAKTU}</td>
+                    <td class="px-4 py-3 font-semibold">${a.USERNAME}</td>
+                    <td class="px-4 py-3">${a.AKSI}</td>
+                    <td class="px-4 py-3">${a.MODUL}</td>
+                    <td class="px-4 py-3">${a.DESKRIPSI}</td>
+                  </tr>
+                `).join('') || '<tr><td colspan="5" class="px-4 py-6 text-center text-slate-400">Belum ada log aktivitas.</td></tr>'}
               </tbody>
             </table>
           </div>
         </div>
       `;
-      container.innerHTML = filterHtml + tableHtml;
     }
 
-    // ==========================================
-    // 7. FORM MODAL & DYNAMIC LOGIC
-    // ==========================================
-    function openFormModal(modId, id = null) {
-      if (modId === 'invoice') {
-        renderInvoiceBuilderModal();
+    function renderTableModule(container, cfg) {
+      const list = (DB[cfg.tableKey] || []).filter(row => {
+        if (!filters.search) return true;
+        const q = filters.search.toLowerCase();
+        return Object.values(row).some(v => String(v || '').toLowerCase().includes(q));
+      });
+      const allowAdd = canCRUD(currentModule);
+
+      container.innerHTML = `
+        <div class="space-y-4">
+          <div class="flex flex-wrap items-center justify-between gap-3 bg-white p-4 rounded-2xl border border-slate-200 shadow-sm">
+            <input type="text" value="${filters.search}" oninput="updateFilter('search', this.value)" placeholder="Cari data..."
+              class="px-3.5 py-2 rounded-xl border border-slate-200 text-xs w-full sm:w-64 focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+            ${allowAdd ? `
+              <button onclick="${currentModule === 'invoice' ? 'openInvoiceModal()' : 'openFormModal()'}" class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold shadow-sm transition flex items-center gap-1.5">
+                <i class="fa-solid fa-plus"></i> ${currentModule === 'invoice' ? 'Buat Invoice' : 'Tambah Data'}
+              </button>
+            ` : ''}
+          </div>
+
+          <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+            <div class="overflow-x-auto">
+              <table class="w-full text-left text-xs">
+                <thead class="bg-slate-50 text-slate-600 uppercase">
+                  <tr>
+                    ${cfg.columns.map(c => `<th class="px-4 py-3">${c.label}</th>`).join('')}
+                    <th class="px-4 py-3 text-right">Aksi</th>
+                  </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-100">
+                  ${list.map(row => `
+                    <tr class="hover:bg-slate-50/70">
+                      ${cfg.columns.map(c => {
+                        const raw = row[c.key];
+                        const val = c.format ? c.format(raw, row) : (raw ?? '-');
+                        if (c.type === 'badge') {
+                          return `<td class="px-4 py-3"><span class="px-2.5 py-1 rounded-full font-semibold bg-slate-100 text-slate-700">${val}</span></td>`;
+                        }
+                        return `<td class="px-4 py-3">${val}</td>`;
+                      }).join('')}
+                      <td class="px-4 py-3 text-right space-x-1 whitespace-nowrap">
+                        ${canEditRow(currentModule, row) ? `<button onclick="openFormModal('${row[cfg.idKey]}')" class="px-2.5 py-1 rounded-lg bg-amber-50 text-amber-600 hover:bg-amber-100 font-semibold">Edit</button>` : ''}
+                        ${canDeleteRow(currentModule, row) ? `<button onclick="confirmDelete('${row[cfg.idKey]}')" class="px-2.5 py-1 rounded-lg bg-rose-50 text-rose-600 hover:bg-rose-100 font-semibold">Hapus</button>` : ''}
+                      </td>
+                    </tr>
+                  `).join('') || `<tr><td colspan="${cfg.columns.length + 1}" class="px-4 py-8 text-center text-slate-400">Tidak ada data.</td></tr>`}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function openFormModal(id = null) {
+      if (currentModule === 'invoice') {
+        openInvoiceModal(id);
         return;
       }
-      const cfg = MODULE_CONFIG[modId];
+      const cfg = MODULE_CONFIG[currentModule];
+      if (!cfg) return;
       editingId = id;
-      const existing = id ? DB[cfg.tableKey].find(x => x[cfg.idKey] === id) : null;
-
-      if (modId === 'do' && existing && existing.STATUS === 'Selesai') {
-        showToast('DO yang sudah Selesai tidak dapat diedit!', 'error');
-        return;
-      }
-
-      document.getElementById('form-modal-title').textContent = (id ? 'Edit ' : 'Tambah ') + cfg.title;
+      const existing = id ? (DB[cfg.tableKey] || []).find(x => x[cfg.idKey] === id) : null;
+      document.getElementById('form-modal-title').textContent = existing ? `Edit ${cfg.title}` : `Tambah ${cfg.title}`;
       const container = document.getElementById('form-fields-container');
-
-      const isOpsDoEdit = (modId === 'do' && existing && currentUser.ROLE === 'operasional');
-
       container.innerHTML = cfg.fields.map(f => {
-        const val = existing ? (existing[f.key] ?? '') : (f.autoPrefix ? generateNextId(cfg.tableKey, cfg.idKey, f.autoPrefix, f.autoPrefix === 'CUST-' || f.autoPrefix === 'PRD-' || f.autoPrefix === 'TUJ-' || f.autoPrefix === 'DRV-' || f.autoPrefix === 'USR-' ? 2 : 3) : '');
-        const isAutoId = (!id && f.autoPrefix && f.key === cfg.idKey);
-        const disabled = (id && f.key === cfg.idKey) || f.readonly || isAutoId || (isOpsDoEdit && f.key !== 'STATUS');
-        const colSpan = f.full ? 'sm:col-span-2' : '';
+        let val = existing ? (existing[f.key] ?? '') : '';
+        if (!existing && f.autoPrefix) val = generateNextId(cfg.tableKey, cfg.idKey, f.autoPrefix);
+        const isRO = f.readonly || (f.autoPrefix && !existing) || (existing && f.key === cfg.idKey);
+        const roAttr = isRO ? 'readonly class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm bg-slate-100 cursor-not-allowed"' : 'class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"';
+        const reqAttr = f.required ? 'required' : '';
+        const spanCls = f.full ? 'sm:col-span-2' : '';
 
         if (f.type === 'select') {
-          return `
-            <div class="${colSpan}">
-              <label class="block text-xs font-semibold text-slate-600 mb-1">${f.label}</label>
-              <select id="field-${f.key}" ${f.required ? 'required' : ''} ${disabled ? 'disabled' : ''} class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm bg-white disabled:bg-slate-100">
-                ${f.options.map(o => `<option value="${o}" ${val === o ? 'selected' : ''}>${o}</option>`).join('')}
-              </select>
-            </div>
-          `;
+          return `<div class="${spanCls}"><label class="block text-xs font-semibold text-slate-600 mb-1">${f.label}</label><select id="fld-${f.key}" ${reqAttr} class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm">${(f.options || []).map(o => `<option value="${o}" ${val === o ? 'selected' : ''}>${o}</option>`).join('')}</select></div>`;
         }
         if (f.type === 'select_customer') {
-          const opts = DB.MASTER_CUSTOMER.filter(c => c.STATUS === 'Aktif');
-          return `
-            <div class="${colSpan}">
-              <label class="block text-xs font-semibold text-slate-600 mb-1">${f.label}</label>
-              <select id="field-${f.key}" ${f.required ? 'required' : ''} ${disabled ? 'disabled' : ''} onchange="onCustomerChangeInForm(this.value)" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm bg-white disabled:bg-slate-100">
-                <option value="">-- Pilih Customer --</option>
-                ${opts.map(c => `<option value="${c.ID_CUSTOMER}" ${val === c.ID_CUSTOMER ? 'selected' : ''}>${c.NAMA_CUSTOMER}</option>`).join('')}
-              </select>
-            </div>
-          `;
+          const opts = DB.MASTER_CUSTOMER.filter(c => c.STATUS === 'Aktif' || c.ID_CUSTOMER === val);
+          const onChg = currentModule === 'do' ? 'onchange="onCustomerChangeInDO()"' : '';
+          return `<div class="${spanCls}"><label class="block text-xs font-semibold text-slate-600 mb-1">${f.label}</label><select id="fld-${f.key}" ${reqAttr} ${onChg} class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm"><option value="">-- Pilih Customer --</option>${opts.map(c => `<option value="${c.ID_CUSTOMER}" ${val === c.ID_CUSTOMER ? 'selected' : ''}>${c.NAMA_CUSTOMER}</option>`).join('')}</select></div>`;
         }
         if (f.type === 'select_tujuan_by_customer') {
           const custId = existing ? existing.ID_CUSTOMER : '';
-          const opts = custId ? DB.MASTER_TUJUAN.filter(t => t.ID_CUSTOMER === custId && t.STATUS === 'Aktif') : [];
-          return `
-            <div class="${colSpan}">
-              <label class="block text-xs font-semibold text-slate-600 mb-1">${f.label}</label>
-              <select id="field-${f.key}" ${f.required ? 'required' : ''} ${disabled || !custId ? 'disabled' : ''} class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm bg-white disabled:bg-slate-100">
-                <option value="">${custId ? '-- Pilih Tujuan --' : '-- Pilih Customer Dahulu --'}</option>
-                ${opts.map(t => `<option value="${t.ID_TUJUAN}" ${val === t.ID_TUJUAN ? 'selected' : ''}>${t.NAMA_TUJUAN} (${formatRupiah(t.ONGKOS_ANGKUT)}/L)</option>`).join('')}
-              </select>
-            </div>
-          `;
+          const opts = custId ? DB.MASTER_TUJUAN.filter(t => t.ID_CUSTOMER === custId) : DB.MASTER_TUJUAN;
+          return `<div class="${spanCls}"><label class="block text-xs font-semibold text-slate-600 mb-1">${f.label}</label><select id="fld-${f.key}" ${reqAttr} class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm"><option value="">-- Pilih Tujuan --</option>${opts.map(t => `<option value="${t.ID_TUJUAN}" ${val === t.ID_TUJUAN ? 'selected' : ''}>${t.NAMA_TUJUAN} (${t.KOTA})</option>`).join('')}</select></div>`;
         }
         if (f.type === 'select_produk') {
-          const opts = DB.MASTER_PRODUK.filter(p => p.STATUS === 'Aktif');
-          return `
-            <div class="${colSpan}">
-              <label class="block text-xs font-semibold text-slate-600 mb-1">${f.label}</label>
-              <select id="field-${f.key}" ${f.required ? 'required' : ''} ${disabled ? 'disabled' : ''} class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm bg-white disabled:bg-slate-100">
-                <option value="">-- Pilih Produk --</option>
-                ${opts.map(p => `<option value="${p.ID_PRODUK}" ${val === p.ID_PRODUK ? 'selected' : ''}>${p.NAMA_PRODUK}</option>`).join('')}
-              </select>
-            </div>
-          `;
+          const opts = DB.MASTER_PRODUK.filter(p => p.STATUS === 'Aktif' || p.ID_PRODUK === val);
+          return `<div class="${spanCls}"><label class="block text-xs font-semibold text-slate-600 mb-1">${f.label}</label><select id="fld-${f.key}" ${reqAttr} class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm"><option value="">-- Pilih Produk --</option>${opts.map(p => `<option value="${p.ID_PRODUK}" ${val === p.ID_PRODUK ? 'selected' : ''}>${p.NAMA_PRODUK}</option>`).join('')}</select></div>`;
         }
         if (f.type === 'select_kendaraan') {
-          const opts = DB.MASTER_KENDARAAN.filter(k => k.STATUS === 'Aktif');
-          return `
-            <div class="${colSpan}">
-              <label class="block text-xs font-semibold text-slate-600 mb-1">${f.label}</label>
-              <select id="field-${f.key}" ${f.required ? 'required' : ''} ${disabled ? 'disabled' : ''} onchange="onKendaraanChangeInDO(this.value)" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm bg-white disabled:bg-slate-100">
-                <option value="">-- Pilih Armada --</option>
-                ${opts.map(k => `<option value="${k.NO_POLISI}" ${val === k.NO_POLISI ? 'selected' : ''}>${k.NO_POLISI} - ${k.MERK} (${formatNumber(k.KAPASITAS)} L)</option>`).join('')}
-              </select>
-            </div>
-          `;
+          const opts = DB.MASTER_KENDARAAN.filter(k => k.STATUS === 'Aktif' || k.NO_POLISI === val);
+          return `<div class="${spanCls}"><label class="block text-xs font-semibold text-slate-600 mb-1">${f.label}</label><select id="fld-${f.key}" ${reqAttr} onchange="onKendaraanChangeInDO()" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm"><option value="">-- Pilih Armada --</option>${opts.map(k => `<option value="${k.NO_POLISI}" ${val === k.NO_POLISI ? 'selected' : ''}>${k.NO_POLISI} - ${k.MERK} ${k.TIPE} (${formatNumber(k.KAPASITAS)} L)</option>`).join('')}</select></div>`;
         }
         if (f.type === 'select_driver') {
-          const opts = DB.MASTER_DRIVER.filter(d => d.STATUS === 'Aktif');
-          return `
-            <div class="${colSpan}">
-              <label class="block text-xs font-semibold text-slate-600 mb-1">${f.label}</label>
-              <select id="field-${f.key}" ${f.required ? 'required' : ''} ${disabled ? 'disabled' : ''} class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm bg-white disabled:bg-slate-100">
-                <option value="">-- Pilih Driver --</option>
-                ${opts.map(d => `<option value="${d.ID_DRIVER}" ${val === d.ID_DRIVER ? 'selected' : ''}>${d.NAMA_DRIVER}</option>`).join('')}
-              </select>
-            </div>
-          `;
+          const opts = DB.MASTER_DRIVER.filter(d => d.STATUS === 'Aktif' || d.ID_DRIVER === val);
+          return `<div class="${spanCls}"><label class="block text-xs font-semibold text-slate-600 mb-1">${f.label}</label><select id="fld-${f.key}" ${reqAttr} class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm"><option value="">-- Pilih Driver --</option>${opts.map(d => `<option value="${d.ID_DRIVER}" ${val === d.ID_DRIVER ? 'selected' : ''}>${d.NAMA_DRIVER}</option>`).join('')}</select></div>`;
         }
         if (f.type === 'select_do_optional') {
-          return `
-            <div class="${colSpan}">
-              <label class="block text-xs font-semibold text-slate-600 mb-1">${f.label}</label>
-              <select id="field-${f.key}" ${disabled ? 'disabled' : ''} class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm bg-white disabled:bg-slate-100">
-                <option value="">-- Tidak Terhubung ke DO (Umum / Manual) --</option>
-                ${DB.DO.map(d => `<option value="${d.ID_DO}" ${val === d.ID_DO ? 'selected' : ''}>${d.NO_DO} (${getCustomerName(d.ID_CUSTOMER)})</option>`).join('')}
-              </select>
-            </div>
-          `;
+          return `<div class="${spanCls}"><label class="block text-xs font-semibold text-slate-600 mb-1">${f.label}</label><select id="fld-${f.key}" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm"><option value="">-- Umum / Tanpa DO --</option>${DB.DO.map(d => `<option value="${d.ID_DO}" ${val === d.ID_DO ? 'selected' : ''}>${d.NO_DO} (${getCustomerName(d.ID_CUSTOMER)})</option>`).join('')}</select></div>`;
         }
         if (f.type === 'select_invoice') {
-          const unpaid = DB.INVOICE.filter(i => Number(i.SISA_TAGIHAN) > 0);
-          return `
-            <div class="${colSpan}">
-              <label class="block text-xs font-semibold text-slate-600 mb-1">${f.label}</label>
-              <select id="field-${f.key}" ${f.required ? 'required' : ''} ${disabled ? 'disabled' : ''} onchange="onInvoiceSelectInPayment(this.value)" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm bg-white disabled:bg-slate-100">
-                <option value="">-- Pilih Invoice Belum Lunas --</option>
-                ${unpaid.map(i => `<option value="${i.ID_INVOICE}" ${val === i.ID_INVOICE ? 'selected' : ''}>${i.NO_INVOICE} - Sisa: ${formatRupiah(i.SISA_TAGIHAN)}</option>`).join('')}
-              </select>
-              <div id="payment-sisa-info" class="text-[11px] text-indigo-600 font-semibold mt-1"></div>
-            </div>
-          `;
+          const opts = DB.INVOICE.filter(inv => inv.STATUS !== 'Lunas' || inv.ID_INVOICE === val);
+          return `<div class="${spanCls}"><label class="block text-xs font-semibold text-slate-600 mb-1">${f.label}</label><select id="fld-${f.key}" ${reqAttr} class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm"><option value="">-- Pilih Invoice --</option>${opts.map(inv => `<option value="${inv.ID_INVOICE}" ${val === inv.ID_INVOICE ? 'selected' : ''}>${inv.NO_INVOICE} - Sisa: ${formatRupiah(inv.SISA_TAGIHAN)}</option>`).join('')}</select></div>`;
         }
-
-        return `
-          <div class="${colSpan}">
-            <label class="block text-xs font-semibold text-slate-600 mb-1">${f.label}</label>
-            <input type="${f.type}" id="field-${f.key}" value="${val}" ${f.required ? 'required' : ''} ${disabled ? 'readonly disabled' : ''}
-              class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm disabled:bg-slate-100 disabled:cursor-not-allowed read-only:bg-slate-100 read-only:cursor-not-allowed focus:outline-none focus:ring-2 focus:ring-indigo-500" />
-          </div>
-        `;
+        const onInp = (currentModule === 'do' && f.key === 'JUMLAH_AKTUAL') ? 'oninput="validateDOAktual()"' : '';
+        const warnBox = (currentModule === 'do' && f.key === 'JUMLAH_AKTUAL') ? '<div id="do-aktual-warning" class="hidden text-[11px] text-rose-600 font-semibold mt-1"><i class="fa-solid fa-triangle-exclamation mr-1"></i><span></span></div>' : '';
+        return `<div class="${spanCls}"><label class="block text-xs font-semibold text-slate-600 mb-1">${f.label}</label><input type="${f.type || 'text'}" id="fld-${f.key}" value="${val}" ${f.step ? `step="${f.step}"` : ''} ${onInp} ${roAttr} ${reqAttr} />${warnBox}</div>`;
       }).join('');
 
+      document.getElementById('dynamic-form').onsubmit = handleFormSubmit;
       document.getElementById('form-modal').classList.remove('hidden');
       document.getElementById('form-modal').classList.add('flex');
+      if (currentModule === 'do') validateDOAktual();
     }
 
-    function onCustomerChangeInForm(custId) {
-      const tujEl = document.getElementById('field-ID_TUJUAN');
-      if (!tujEl) return;
-      if (!custId) {
-        tujEl.innerHTML = '<option value="">-- Pilih Customer Dahulu --</option>';
-        tujEl.disabled = true;
-        return;
-      }
-      const opts = DB.MASTER_TUJUAN.filter(t => t.ID_CUSTOMER === custId && t.STATUS === 'Aktif');
-      tujEl.innerHTML = '<option value="">-- Pilih Tujuan --</option>' +
-        opts.map(t => `<option value="${t.ID_TUJUAN}">${t.NAMA_TUJUAN} (${formatRupiah(t.ONGKOS_ANGKUT)}/L)</option>`).join('');
-      tujEl.disabled = false;
+    function onCustomerChangeInDO() {
+      const custId = document.getElementById('fld-ID_CUSTOMER')?.value || '';
+      const tujuanEl = document.getElementById('fld-ID_TUJUAN');
+      if (!tujuanEl) return;
+      const opts = custId ? DB.MASTER_TUJUAN.filter(t => t.ID_CUSTOMER === custId) : DB.MASTER_TUJUAN;
+      tujuanEl.innerHTML = `<option value="">-- Pilih Tujuan --</option>` + opts.map(t => `<option value="${t.ID_TUJUAN}">${t.NAMA_TUJUAN} (${t.KOTA})</option>`).join('');
     }
 
-    function onKendaraanChangeInDO(noPol) {
-      const k = DB.MASTER_KENDARAAN.find(x => x.NO_POLISI === noPol);
-      const capEl = document.getElementById('field-KAPASITAS_MOBIL');
-      const tankEl = document.getElementById('field-KAPASITAS_TANGKI');
-      const aktualEl = document.getElementById('field-JUMLAH_AKTUAL');
-      if (capEl) capEl.value = k ? k.KAPASITAS : '';
-      if (tankEl) tankEl.value = k ? (k.LUAS_TANGKI || k.KAPASITAS) : '';
-      if (aktualEl) {
-        if (k && k.KAPASITAS) {
-          aktualEl.max = k.KAPASITAS;
-        } else {
-          aktualEl.removeAttribute('max');
-        }
+    function onKendaraanChangeInDO() {
+      const nopol = document.getElementById('fld-ID_KENDARAAN')?.value || '';
+      const k = DB.MASTER_KENDARAAN.find(x => x.NO_POLISI === nopol);
+      const kapMobilEl = document.getElementById('fld-KAPASITAS_MOBIL');
+      const kapTangkiEl = document.getElementById('fld-KAPASITAS_TANGKI');
+      if (k) {
+        if (kapMobilEl) kapMobilEl.value = k.KAPASITAS || 0;
+        if (kapTangkiEl) kapTangkiEl.value = k.LUAS_TANGKI || k.KAPASITAS || 0;
       }
+      validateDOAktual();
     }
 
-    function onInvoiceSelectInPayment(invId) {
-      const inv = DB.INVOICE.find(x => x.ID_INVOICE === invId);
-      const infoEl = document.getElementById('payment-sisa-info');
-      const amtEl = document.getElementById('field-JUMLAH_BAYAR');
-      if (inv && infoEl && amtEl) {
-        infoEl.textContent = `Maksimal pembayaran: ${formatRupiah(inv.SISA_TAGIHAN)}`;
-        amtEl.max = inv.SISA_TAGIHAN;
-        amtEl.value = inv.SISA_TAGIHAN;
-      } else if (infoEl) {
-        infoEl.textContent = '';
-      }
-    }
-
-    function closeFormModal() {
-      const form = document.getElementById('dynamic-form');
-      if (form) form.onsubmit = handleFormSubmit;
-      document.getElementById('form-modal').classList.add('hidden');
-      document.getElementById('form-modal').classList.remove('flex');
-    }
-
-    function handleFormSubmit(e) {
-      e.preventDefault();
-      const cfg = MODULE_CONFIG[currentModule];
-      const record = {};
-      cfg.fields.forEach(f => {
-        const el = document.getElementById('field-' + f.key);
-        if (el) {
-          record[f.key] = f.type === 'number' ? Number(el.value || 0) : el.value;
-        }
-      });
-
-      // Validasi khusus DO: Jumlah Aktual Pengisian tidak boleh > Kapasitas Mobil
-      if (currentModule === 'do') {
-        const capMobil = Number(record.KAPASITAS_MOBIL || 0);
-        const jmlAktual = Number(record.JUMLAH_AKTUAL || 0);
-        if (capMobil > 0 && jmlAktual > capMobil) {
-          showToast(`Jumlah aktual pengisian (${formatNumber(jmlAktual)} L) tidak boleh melebihi kapasitas armada (${formatNumber(capMobil)} L)!`, 'error');
-          return;
-        }
-      }
-
-      // Validasi khusus Pembayaran
-      if (currentModule === 'pembayaran') {
-        const inv = DB.INVOICE.find(x => x.ID_INVOICE === record.ID_INVOICE);
-        if (!inv) { showToast('Invoice tidak ditemukan!', 'error'); return; }
-        if (record.JUMLAH_BAYAR <= 0 || record.JUMLAH_BAYAR > inv.SISA_TAGIHAN) {
-          showToast(`Jumlah bayar harus > 0 dan tidak boleh melebihi sisa tagihan (${formatRupiah(inv.SISA_TAGIHAN)})!`, 'error');
-          return;
-        }
-        inv.TOTAL_DIBAYAR = Number(inv.TOTAL_DIBAYAR || 0) + record.JUMLAH_BAYAR;
-        inv.SISA_TAGIHAN = Math.max(0, inv.TOTAL_INVOICE - inv.TOTAL_DIBAYAR);
-        inv.STATUS = inv.SISA_TAGIHAN === 0 ? 'Lunas' : 'Sebagian';
-      }
-
-      if (editingId) {
-        const idx = DB[cfg.tableKey].findIndex(x => x[cfg.idKey] === editingId);
-        if (idx !== -1) {
-          DB[cfg.tableKey][idx] = { ...DB[cfg.tableKey][idx], ...record };
-          addAuditLog('UPDATE', currentModule.toUpperCase(), editingId, `Mengubah data ${cfg.title}`);
-          showToast('Data berhasil diperbarui!');
-        }
+    function validateDOAktual() {
+      const aktualEl = document.getElementById('fld-JUMLAH_AKTUAL');
+      const tangkiEl = document.getElementById('fld-KAPASITAS_TANGKI');
+      const warnEl = document.getElementById('do-aktual-warning');
+      if (!aktualEl || !tangkiEl || !warnEl) return true;
+      const aktual = Number(aktualEl.value || 0);
+      const tangki = Number(tangkiEl.value || 0);
+      if (tangki > 0 && aktual > tangki) {
+        warnEl.querySelector('span').textContent = `Jumlah aktual (${formatNumber(aktual)} L) melebihi kapasitas tangki (${formatNumber(tangki)} L)!`;
+        warnEl.classList.remove('hidden');
+        aktualEl.classList.add('border-rose-500', 'focus:ring-rose-500');
+        return false;
       } else {
-        if (DB[cfg.tableKey].some(x => x[cfg.idKey] === record[cfg.idKey])) {
-          showToast('ID sudah terdaftar, gunakan ID lain!', 'error');
-          return;
-        }
-        record.CREATED_AT = new Date().toISOString().split('T')[0];
-        record.DIBUAT_OLEH = currentUser.USERNAME;
-        DB[cfg.tableKey].unshift(record);
-        addAuditLog('CREATE', currentModule.toUpperCase(), record[cfg.idKey], `Menambah data ${cfg.title}`);
-        showToast('Data berhasil ditambahkan!');
+        warnEl.classList.add('hidden');
+        aktualEl.classList.remove('border-rose-500', 'focus:ring-rose-500');
+        return true;
       }
-
-      // Sinkronisasi Uang Jalan DO -> Pengeluaran
-      if (currentModule === 'do') {
-        const doId = record.ID_DO;
-        const uangJalan = Number(record.BIAYA_OPERASIONAL || 0);
-        const expIdx = DB.PENGELUARAN.findIndex(p => p.ID_DO === doId && p.KATEGORI === 'Uang Jalan Driver');
-        if (uangJalan > 0) {
-          if (expIdx !== -1) {
-            DB.PENGELUARAN[expIdx].JUMLAH = uangJalan;
-            DB.PENGELUARAN[expIdx].TANGGAL_BIAYA = record.TANGGAL_DO;
-          } else {
-            DB.PENGELUARAN.unshift({
-              ID_BIAYA: 'EXP-' + Date.now().toString().slice(-4),
-              ID_DO: doId,
-              TANGGAL_BIAYA: record.TANGGAL_DO,
-              KATEGORI: 'Uang Jalan Driver',
-              DESKRIPSI: `Uang Jalan ${record.NO_DO}`,
-              JUMLAH: uangJalan,
-              DICATAT_OLEH: currentUser.USERNAME,
-              CREATED_AT: new Date().toISOString().split('T')[0]
-            });
-          }
-        }
-      }
-
-      saveDB();
-      closeFormModal();
-      renderModule();
     }
 
-    // ==========================================
-    // 8. INVOICE BUILDER MODAL
-    // ==========================================
-    function renderInvoiceBuilderModal() {
-      const custOpts = DB.MASTER_CUSTOMER.filter(c => c.STATUS === 'Aktif');
-      const invId = generateNextId('INVOICE', 'ID_INVOICE', 'INV-', 3);
-      const noInv = `INV/NRE/2026/12/${invId.replace('INV-', '')}`;
-      const today = '2026-12-03';
-
+    function openInvoiceModal() {
+      editingId = null;
+      const nextId = generateNextId('INVOICE', 'ID_INVOICE', 'INV-');
+      const today = new Date().toISOString().slice(0, 10);
+      const nextNo = `INV/NRE/${today.slice(0,4)}/${today.slice(5,7)}/${nextId.slice(4)}`;
       document.getElementById('form-modal-title').textContent = 'Buat Invoice Baru';
       const container = document.getElementById('form-fields-container');
       container.innerHTML = `
-        <div class="sm:col-span-2 p-3 rounded-xl bg-indigo-50/70 border border-indigo-100 text-xs text-indigo-800 flex items-center gap-2">
-          <i class="fa-solid fa-circle-info text-indigo-600"></i>
-          <span>Anda dapat membuat invoice dari <b>DO saja</b>, <b>Barang/Jasa Manual saja</b>, atau <b>kombinasi keduanya</b> dengan pajak terpisah.</span>
-        </div>
         <div>
           <label class="block text-xs font-semibold text-slate-600 mb-1">ID Invoice</label>
-          <input type="text" id="inv-id" value="${invId}" readonly class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm bg-slate-100 cursor-not-allowed" />
+          <input type="text" id="inv-id" value="${nextId}" readonly class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm bg-slate-100 cursor-not-allowed" />
         </div>
         <div>
           <label class="block text-xs font-semibold text-slate-600 mb-1">No. Invoice</label>
-          <input type="text" id="inv-no" value="${noInv}" required class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm" />
+          <input type="text" id="inv-no" value="${nextNo}" required class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm" />
         </div>
         <div>
           <label class="block text-xs font-semibold text-slate-600 mb-1">Tanggal Invoice</label>
-          <input type="date" id="inv-date" value="${today}" required class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm" />
+          <input type="date" id="inv-tgl" value="${today}" required class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm" />
         </div>
         <div>
           <label class="block text-xs font-semibold text-slate-600 mb-1">Jatuh Tempo</label>
-          <input type="date" id="inv-due" value="2026-12-17" required class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm" />
+          <input type="date" id="inv-tempo" value="${today}" required class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm" />
         </div>
         <div class="sm:col-span-2">
           <label class="block text-xs font-semibold text-slate-600 mb-1">Customer</label>
-          <select id="inv-customer" required onchange="loadUnbilledDOs(this.value)" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm bg-white">
+          <select id="inv-cust" required onchange="onInvoiceCustomerChange()" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm">
             <option value="">-- Pilih Customer --</option>
-            ${custOpts.map(c => `<option value="${c.ID_CUSTOMER}">${c.NAMA_CUSTOMER}</option>`).join('')}
+            ${DB.MASTER_CUSTOMER.filter(c => c.STATUS === 'Aktif').map(c => `<option value="${c.ID_CUSTOMER}">${c.NAMA_CUSTOMER}</option>`).join('')}
           </select>
         </div>
 
-        <div class="sm:col-span-2 bg-slate-50 p-4 rounded-xl border border-slate-200">
-          <h4 class="text-xs font-bold text-slate-700 uppercase tracking-wider mb-2">1. Pilih Delivery Order (Opsional - Belum Ditagih)</h4>
-          <div id="inv-do-list" class="space-y-2 text-xs text-slate-500">Pilih customer terlebih dahulu untuk melihat daftar DO.</div>
-        </div>
-
-        <div class="sm:col-span-2 bg-slate-50 p-4 rounded-xl border border-slate-200">
-          <div class="flex items-center justify-between mb-2">
-            <h4 class="text-xs font-bold text-slate-700 uppercase tracking-wider">2. Tambahan Barang / Jasa Manual (Opsional)</h4>
-            <button type="button" onclick="addManualInvoiceItem()" class="text-xs font-semibold text-indigo-600 hover:text-indigo-700">+ Tambah Item</button>
-          </div>
-          <div id="inv-manual-items" class="space-y-2"></div>
-        </div>
-
-        <div class="sm:col-span-2 bg-slate-50 p-4 rounded-xl border border-slate-200 space-y-4">
-          <div>
-            <div class="flex items-center justify-between mb-2">
-              <h4 class="text-xs font-bold text-slate-700 uppercase tracking-wider">3A. Pajak DO (Desimal Diperbolehkan)</h4>
-              <button type="button" onclick="addCustomTaxRow('inv-tax-do-list', 'tax-do-row')" class="text-xs font-semibold text-indigo-600 hover:text-indigo-700">+ Tambah Pajak DO</button>
-            </div>
-            <div id="inv-tax-do-list" class="space-y-2">
-              <div class="tax-do-row flex items-center gap-2">
-                <input type="checkbox" class="tax-check rounded" onchange="recalcInvoice()" />
-                <input type="text" class="tax-name flex-1 px-2.5 py-1.5 rounded-lg border border-slate-200 text-xs" value="PPn" />
-                <input type="number" step="0.01" class="tax-pct w-24 px-2.5 py-1.5 rounded-lg border border-slate-200 text-xs" value="11" oninput="recalcInvoice()" />
-                <span class="text-xs text-slate-500">%</span>
-              </div>
-              <div class="tax-do-row flex items-center gap-2">
-                <input type="checkbox" class="tax-check rounded" onchange="recalcInvoice()" />
-                <input type="text" class="tax-name flex-1 px-2.5 py-1.5 rounded-lg border border-slate-200 text-xs" value="PPh 23" />
-                <input type="number" step="0.01" class="tax-pct w-24 px-2.5 py-1.5 rounded-lg border border-slate-200 text-xs" value="2" oninput="recalcInvoice()" />
-                <span class="text-xs text-slate-500">%</span>
-              </div>
-              <div class="tax-do-row flex items-center gap-2">
-                <input type="checkbox" class="tax-check rounded" onchange="recalcInvoice()" />
-                <input type="text" class="tax-name flex-1 px-2.5 py-1.5 rounded-lg border border-slate-200 text-xs" value="PBBKB" />
-                <input type="number" step="0.01" class="tax-pct w-24 px-2.5 py-1.5 rounded-lg border border-slate-200 text-xs" value="7.5" oninput="recalcInvoice()" />
-                <span class="text-xs text-slate-500">%</span>
-              </div>
-            </div>
-          </div>
-
-          <div class="pt-3 border-t border-slate-200">
-            <div class="flex items-center justify-between mb-2">
-              <h4 class="text-xs font-bold text-slate-700 uppercase tracking-wider">3B. Pajak Barang / Jasa Manual (Desimal Diperbolehkan)</h4>
-              <button type="button" onclick="addCustomTaxRow('inv-tax-manual-list', 'tax-manual-row')" class="text-xs font-semibold text-indigo-600 hover:text-indigo-700">+ Tambah Pajak Barang/Jasa</button>
-            </div>
-            <div id="inv-tax-manual-list" class="space-y-2">
-              <div class="tax-manual-row flex items-center gap-2">
-                <input type="checkbox" class="tax-check rounded" onchange="recalcInvoice()" />
-                <input type="text" class="tax-name flex-1 px-2.5 py-1.5 rounded-lg border border-slate-200 text-xs" value="PPn" />
-                <input type="number" step="0.01" class="tax-pct w-24 px-2.5 py-1.5 rounded-lg border border-slate-200 text-xs" value="11" oninput="recalcInvoice()" />
-                <span class="text-xs text-slate-500">%</span>
-              </div>
-              <div class="tax-manual-row flex items-center gap-2">
-                <input type="checkbox" class="tax-check rounded" onchange="recalcInvoice()" />
-                <input type="text" class="tax-name flex-1 px-2.5 py-1.5 rounded-lg border border-slate-200 text-xs" value="PPh 23" />
-                <input type="number" step="0.01" class="tax-pct w-24 px-2.5 py-1.5 rounded-lg border border-slate-200 text-xs" value="2" oninput="recalcInvoice()" />
-                <span class="text-xs text-slate-500">%</span>
-              </div>
-            </div>
+        <div class="sm:col-span-2">
+          <label class="block text-xs font-semibold text-slate-600 mb-1.5">Sumber Tagihan</label>
+          <div class="grid grid-cols-3 gap-2">
+            <label class="cursor-pointer">
+              <input type="radio" name="inv-mode" value="do" checked onchange="onInvoiceModeChange()" class="peer hidden" />
+              <div class="py-2 px-3 rounded-xl border border-slate-200 text-center text-xs font-semibold text-slate-600 peer-checked:bg-indigo-600 peer-checked:text-white peer-checked:border-indigo-600 transition">Pilih DO</div>
+            </label>
+            <label class="cursor-pointer">
+              <input type="radio" name="inv-mode" value="manual" onchange="onInvoiceModeChange()" class="peer hidden" />
+              <div class="py-2 px-3 rounded-xl border border-slate-200 text-center text-xs font-semibold text-slate-600 peer-checked:bg-indigo-600 peer-checked:text-white peer-checked:border-indigo-600 transition">Item Manual</div>
+            </label>
+            <label class="cursor-pointer">
+              <input type="radio" name="inv-mode" value="both" onchange="onInvoiceModeChange()" class="peer hidden" />
+              <div class="py-2 px-3 rounded-xl border border-slate-200 text-center text-xs font-semibold text-slate-600 peer-checked:bg-indigo-600 peer-checked:text-white peer-checked:border-indigo-600 transition">Keduanya</div>
+            </label>
           </div>
         </div>
 
-        <div class="sm:col-span-2 bg-indigo-50/60 p-4 rounded-xl border border-indigo-100 space-y-2">
-          <div class="flex justify-between text-xs font-semibold text-slate-600">
-            <span>Subtotal DO</span>
-            <span id="inv-summary-subtotal-do">Rp 0</span>
+        <div id="inv-do-section" class="sm:col-span-2">
+          <label class="block text-xs font-semibold text-slate-600 mb-1">Pilih DO Customer</label>
+          <div id="inv-do-list" class="p-3 rounded-xl border border-slate-200 bg-slate-50 max-h-36 overflow-y-auto text-xs text-slate-500">Pilih customer terlebih dahulu...</div>
+        </div>
+
+        <div id="inv-manual-section" class="sm:col-span-2 hidden space-y-2">
+          <div class="flex items-center justify-between">
+            <label class="block text-xs font-semibold text-slate-600">Daftar Item Manual</label>
+            <button type="button" onclick="addManualItemRow()" class="px-2.5 py-1 rounded-lg bg-indigo-50 text-indigo-600 hover:bg-indigo-100 text-[11px] font-semibold transition">
+              + Tambah Item
+            </button>
           </div>
-          <div class="flex justify-between text-xs font-semibold text-slate-600">
-            <span>Subtotal Barang / Jasa Manual</span>
-            <span id="inv-summary-subtotal-manual">Rp 0</span>
+          <div class="grid grid-cols-12 gap-2 px-1 text-[10px] font-bold uppercase text-slate-500">
+            <div class="col-span-5">Deskripsi Item / Jasa</div>
+            <div class="col-span-2">Qty</div>
+            <div class="col-span-4">Harga Satuan (Rp)</div>
+            <div class="col-span-1 text-center">Aksi</div>
           </div>
-          <div class="flex justify-between text-xs font-bold text-slate-700 pt-1 border-t border-indigo-100">
-            <span>Total Subtotal</span>
-            <span id="inv-summary-subtotal">Rp 0</span>
+          <div id="inv-manual-list" class="space-y-2"></div>
+        </div>
+
+        <div class="sm:col-span-2 space-y-2">
+          <div class="flex items-center justify-between">
+            <label class="block text-xs font-semibold text-slate-600">Pengaturan Pajak</label>
+            <button type="button" onclick="addCustomTaxRow()" class="px-2.5 py-1 rounded-lg bg-indigo-50 text-indigo-600 hover:bg-indigo-100 text-[11px] font-semibold transition">
+              + Tambah Pajak
+            </button>
           </div>
-          <div id="inv-summary-tax-details" class="space-y-1 border-y border-indigo-100 py-2 text-xs text-slate-600">
-            <div class="text-slate-400 italic">Tidak ada pajak yang digunakan</div>
+          <div id="inv-tax-list" class="space-y-2"></div>
+        </div>
+
+        <div class="sm:col-span-2 p-4 rounded-xl bg-slate-50 border border-slate-200 space-y-1.5 text-xs">
+          <div class="font-bold text-slate-800 border-b border-slate-200 pb-1.5 mb-2">Ringkasan Tagihan</div>
+          <div class="flex justify-between text-slate-600"><span>Subtotal DO:</span><span id="sum-do" class="font-semibold">Rp 0</span></div>
+          <div class="flex justify-between text-slate-600"><span>Subtotal Item Manual:</span><span id="sum-manual" class="font-semibold">Rp 0</span></div>
+          <div class="flex justify-between text-slate-800 font-bold border-t border-slate-200 pt-1.5"><span>Total Subtotal (DPP):</span><span id="sum-dpp">Rp 0</span></div>
+          <div id="sum-tax-details" class="space-y-1 text-slate-600"></div>
+          <div class="flex justify-between items-center border-t border-slate-300 pt-2 mt-1">
+            <span class="font-bold text-slate-900 text-sm">Total Tagihan Invoice:</span>
+            <span id="inv-total-preview" class="text-base font-extrabold text-indigo-700">Rp 0</span>
           </div>
-          <div class="flex justify-between text-sm font-extrabold text-indigo-900">
-            <span>Total Akhir Tagihan</span>
-            <span id="inv-summary-total">Rp 0</span>
-          </div>
+        </div>
+
+        <div class="sm:col-span-2">
+          <label class="block text-xs font-semibold text-slate-600 mb-1">Keterangan</label>
+          <input type="text" id="inv-ket" placeholder="Catatan tagihan..." class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm" />
         </div>
       `;
-
-      // Override form submit temporarily for Invoice Builder
-      const form = document.getElementById('dynamic-form');
-      form.onsubmit = handleInvoiceSubmit;
-
+      addCustomTaxRow('PPn', 11, false);
+      document.getElementById('dynamic-form').onsubmit = handleInvoiceSubmit;
       document.getElementById('form-modal').classList.remove('hidden');
       document.getElementById('form-modal').classList.add('flex');
     }
-    function addCustomTaxRow(containerId = 'inv-tax-do-list', rowClass = 'tax-do-row') {
-      const container = document.getElementById(containerId);
-      const div = document.createElement('div');
-      div.className = `${rowClass} flex items-center gap-2`;
-      div.innerHTML = `
-        <input type="checkbox" class="tax-check rounded" checked onchange="recalcInvoice()" />
-        <input type="text" placeholder="Nama Pajak" class="tax-name flex-1 px-2.5 py-1.5 rounded-lg border border-slate-200 text-xs" oninput="recalcInvoice()" />
-        <input type="number" step="0.01" placeholder="%" value="0" class="tax-pct w-24 px-2.5 py-1.5 rounded-lg border border-slate-200 text-xs" oninput="recalcInvoice()" />
-        <span class="text-xs text-slate-500">%</span>
-        <button type="button" onclick="this.parentElement.remove(); recalcInvoice();" class="p-1 text-rose-500"><i class="fa-solid fa-xmark"></i></button>
-      `;
-      container.appendChild(div);
-    }
 
-    function recalcInvoice() {
-      let subtotalDO = 0;
-      document.querySelectorAll('.inv-do-check:checked').forEach(cb => {
-        subtotalDO += Number(cb.dataset.total || 0);
-      });
-      let subtotalManual = 0;
-      document.querySelectorAll('.manual-item-row').forEach(row => {
-        const qty = Number(row.querySelector('.m-qty').value || 0);
-        const harga = Number(row.querySelector('.m-harga').value || 0);
-        subtotalManual += qty * harga;
-      });
-      const subtotal = subtotalDO + subtotalManual;
-
-      const calcTaxGroup = (selector, baseAmount, groupLabel) => {
-        const list = [];
-        let total = 0;
-        document.querySelectorAll(selector).forEach(row => {
-          const checked = row.querySelector('.tax-check').checked;
-          const nama = row.querySelector('.tax-name').value.trim();
-          const persen = Number(row.querySelector('.tax-pct').value || 0);
-          if (checked && nama && persen > 0 && baseAmount > 0) {
-            const nominal = baseAmount * (persen / 100);
-            const isPph = nama.toLowerCase().includes('pph');
-            list.push({ nama: `${nama} (${groupLabel})`, persen, isPph, nominal: isPph ? -nominal : nominal, baseAmount });
-            total += isPph ? -nominal : nominal;
-          }
-        });
-        return { list, total };
-      };
-
-      const taxDO = calcTaxGroup('.tax-do-row', subtotalDO, 'DO');
-      const taxManual = calcTaxGroup('.tax-manual-row', subtotalManual, 'Barang/Jasa');
-      const pajakList = [...taxDO.list, ...taxManual.list];
-      const totalPajak = taxDO.total + taxManual.total;
-
-      const totalInvoice = Math.max(0, subtotal + totalPajak);
-      document.getElementById('inv-summary-subtotal-do').textContent = formatRupiah(subtotalDO);
-      document.getElementById('inv-summary-subtotal-manual').textContent = formatRupiah(subtotalManual);
-      document.getElementById('inv-summary-subtotal').textContent = formatRupiah(subtotal);
-      document.getElementById('inv-summary-total').textContent = formatRupiah(totalInvoice);
-
-      const taxDetailsEl = document.getElementById('inv-summary-tax-details');
-      if (pajakList.length === 0) {
-        taxDetailsEl.innerHTML = '<div class="text-slate-400 italic">Tidak ada pajak yang digunakan</div>';
-      } else {
-        taxDetailsEl.innerHTML = pajakList.map(p => {
-          const absNom = Math.abs(p.nominal);
-          const sign = p.isPph ? '-' : '+';
-          const color = p.isPph ? 'text-rose-600' : 'text-emerald-600';
-          return `
-            <div class="flex justify-between items-center">
-              <span>${p.nama} (${p.persen}%) <span class="text-[10px] text-slate-400">[${formatRupiah(p.baseAmount)} × ${p.persen}%]</span></span>
-              <span class="font-bold ${color}">${sign} ${formatRupiah(absNom)}</span>
-            </div>
-          `;
-        }).join('');
+    function onInvoiceModeChange() {
+      const mode = document.querySelector('input[name="inv-mode"]:checked')?.value || 'do';
+      const doSec = document.getElementById('inv-do-section');
+      const manSec = document.getElementById('inv-manual-section');
+      if (doSec) doSec.classList.toggle('hidden', mode === 'manual');
+      if (manSec) {
+        manSec.classList.toggle('hidden', mode === 'do');
+        if ((mode === 'manual' || mode === 'both') && document.querySelectorAll('.inv-manual-row').length === 0) {
+          addManualItemRow();
+        }
       }
-      return { subtotal, subtotalDO, subtotalManual, pajakList, totalPajak, totalInvoice };
+      recalcInvoiceTotal();
     }
 
-    function loadUnbilledDOs(custId) {
-      const listEl = document.getElementById('inv-do-list');
+    function addManualItemRow() {
+      const list = document.getElementById('inv-manual-list');
+      if (!list) return;
+      const row = document.createElement('div');
+      row.className = 'inv-manual-row grid grid-cols-12 gap-2 items-center';
+      row.innerHTML = `
+        <input type="text" placeholder="Nama item / jasa" class="inv-man-desc col-span-5 px-3 py-2 rounded-xl border border-slate-200 text-xs" />
+        <input type="number" step="any" min="1" placeholder="Qty" value="1" oninput="recalcInvoiceTotal()" class="inv-man-qty col-span-2 px-2.5 py-2 rounded-xl border border-slate-200 text-xs" />
+        <input type="number" min="0" placeholder="Harga (Rp)" value="0" oninput="recalcInvoiceTotal()" class="inv-man-harga col-span-4 px-3 py-2 rounded-xl border border-slate-200 text-xs" />
+        <button type="button" onclick="this.parentElement.remove(); recalcInvoiceTotal();" class="col-span-1 py-2 rounded-xl bg-rose-50 text-rose-600 hover:bg-rose-100 text-xs font-bold">×</button>
+      `;
+      list.appendChild(row);
+    }
+
+    function addCustomTaxRow(nama = '', persen = 0, isPph = false) {
+      const list = document.getElementById('inv-tax-list');
+      if (!list) return;
+      const row = document.createElement('div');
+      row.className = 'inv-tax-row grid grid-cols-12 gap-2 items-center';
+      row.innerHTML = `
+        <input type="text" placeholder="Nama Pajak (misal: PPn / PPh 23)" value="${nama}" oninput="recalcInvoiceTotal()" class="inv-tax-name col-span-5 px-3 py-2 rounded-xl border border-slate-200 text-xs" />
+        <input type="number" step="any" placeholder="%" value="${persen}" oninput="recalcInvoiceTotal()" class="inv-tax-pct col-span-3 px-3 py-2 rounded-xl border border-slate-200 text-xs" />
+        <select onchange="recalcInvoiceTotal()" class="inv-tax-type col-span-3 px-2 py-2 rounded-xl border border-slate-200 text-xs">
+          <option value="add" ${!isPph ? 'selected' : ''}>+ Penambah</option>
+          <option value="sub" ${isPph ? 'selected' : ''}>- Pemotong (PPh)</option>
+        </select>
+        <button type="button" onclick="this.parentElement.remove(); recalcInvoiceTotal();" class="col-span-1 py-2 rounded-xl bg-rose-50 text-rose-600 hover:bg-rose-100 text-xs font-bold">×</button>
+      `;
+      list.appendChild(row);
+      recalcInvoiceTotal();
+    }
+
+    function onInvoiceCustomerChange() {
+      const custId = document.getElementById('inv-cust')?.value || '';
+      const box = document.getElementById('inv-do-list');
+      if (!box) return;
       if (!custId) {
-        listEl.innerHTML = '<div class="text-slate-400 italic">Pilih customer terlebih dahulu untuk melihat daftar DO.</div>';
-        recalcInvoice();
+        box.innerHTML = 'Pilih customer terlebih dahulu...';
+        recalcInvoiceTotal();
         return;
       }
-      const billedDOs = DB.INVOICE.flatMap(i => i.DAFTAR_DO || []);
-      const available = DB.DO.filter(d => d.ID_CUSTOMER === custId && !billedDOs.includes(d.ID_DO));
-      if (available.length === 0) {
-        listEl.innerHTML = '<div class="text-slate-400 italic">Tidak ada DO yang belum ditagih untuk customer ini.</div>';
+      const dos = DB.DO.filter(d => d.ID_CUSTOMER === custId && d.STATUS !== 'Dibatalkan');
+      if (dos.length === 0) {
+        box.innerHTML = 'Tidak ada DO untuk customer ini.';
       } else {
-        listEl.innerHTML = available.map(d => {
+        box.innerHTML = dos.map(d => {
           const tuj = DB.MASTER_TUJUAN.find(t => t.ID_TUJUAN === d.ID_TUJUAN);
-          const ongkos = tuj ? Number(tuj.ONGKOS_ANGKUT) : 0;
-          const total = Number(d.KAPASITAS_MOBIL || 0) * ongkos;
+          const ongkos = tuj ? Number(tuj.ONGKOS_ANGKUT || 0) : 0;
+          const nilai = Number(d.KAPASITAS_MOBIL || 0) * ongkos;
           return `
-            <label class="flex items-center justify-between p-2.5 bg-white rounded-xl border border-slate-200 cursor-pointer hover:border-indigo-300">
-              <div class="flex items-center gap-2">
-                <input type="checkbox" class="inv-do-check rounded" value="${d.ID_DO}" data-total="${total}" onchange="recalcInvoice()" />
-                <div>
-                  <div class="font-bold text-slate-800">${d.NO_DO}</div>
-                  <div class="text-[11px] text-slate-500">${getTujuanName(d.ID_TUJUAN)} | Kap: ${formatNumber(d.KAPASITAS_MOBIL)} L × ${formatRupiah(ongkos)}</div>
-                </div>
-              </div>
-              <span class="font-bold text-indigo-700">${formatRupiah(total)}</span>
+            <label class="flex items-center justify-between py-1 cursor-pointer">
+              <span class="flex items-center gap-2">
+                <input type="checkbox" class="inv-do-cb rounded" value="${d.ID_DO}" data-nilai="${nilai}" onchange="recalcInvoiceTotal()" />
+                <span class="font-semibold text-slate-700">${d.NO_DO}</span> (${formatNumber(d.KAPASITAS_MOBIL)} L)
+              </span>
+              <span class="font-bold text-slate-800">${formatRupiah(nilai)}</span>
             </label>
           `;
         }).join('');
       }
-      recalcInvoice();
+      recalcInvoiceTotal();
     }
 
-    function addManualInvoiceItem() {
-      const container = document.getElementById('inv-manual-items');
-      const div = document.createElement('div');
-      div.className = 'manual-item-row flex flex-wrap sm:flex-nowrap items-center gap-2';
-      div.innerHTML = `
-        <input type="text" placeholder="Nama Barang/Jasa" class="m-nama flex-1 min-w-[140px] px-2.5 py-1.5 rounded-lg border border-slate-200 text-xs" />
-        <input type="number" placeholder="Qty" value="1" min="1" class="m-qty w-16 px-2.5 py-1.5 rounded-lg border border-slate-200 text-xs" oninput="recalcInvoice()" />
-        <input type="number" placeholder="Harga Satuan" value="0" min="0" class="m-harga w-28 px-2.5 py-1.5 rounded-lg border border-slate-200 text-xs" oninput="recalcInvoice()" />
-        <button type="button" onclick="this.parentElement.remove(); recalcInvoice();" class="p-1.5 text-rose-500 hover:bg-rose-50 rounded-lg"><i class="fa-solid fa-trash text-xs"></i></button>
-      `;
-      container.appendChild(div);
+    function recalcInvoiceTotal() {
+      const mode = document.querySelector('input[name="inv-mode"]:checked')?.value || 'do';
+      let subDO = 0;
+      if (mode === 'do' || mode === 'both') {
+        document.querySelectorAll('.inv-do-cb:checked').forEach(cb => {
+          subDO += Number(cb.dataset.nilai || 0);
+        });
+      }
+      let subManual = 0;
+      if (mode === 'manual' || mode === 'both') {
+        document.querySelectorAll('.inv-manual-row').forEach(row => {
+          const qty = Number(row.querySelector('.inv-man-qty')?.value || 0);
+          const harga = Number(row.querySelector('.inv-man-harga')?.value || 0);
+          subManual += qty * harga;
+        });
+      }
+      const dpp = subDO + subManual;
+
+      let totalPajak = 0;
+      let taxHtml = '';
+      document.querySelectorAll('.inv-tax-row').forEach(row => {
+        const nama = row.querySelector('.inv-tax-name')?.value.trim() || 'Pajak';
+        const pct = Number(row.querySelector('.inv-tax-pct')?.value || 0);
+        const isPph = row.querySelector('.inv-tax-type')?.value === 'sub';
+        if (pct > 0) {
+          const nom = Math.round(dpp * (pct / 100)) * (isPph ? -1 : 1);
+          totalPajak += nom;
+          taxHtml += `<div class="flex justify-between"><span>${nama} (${pct}%):</span><span class="font-semibold ${isPph ? 'text-rose-600' : 'text-emerald-600'}">${isPph ? '-' : '+'}${formatRupiah(Math.abs(nom))}</span></div>`;
+        }
+      });
+
+      const total = dpp + totalPajak;
+      const elDo = document.getElementById('sum-do');
+      const elMan = document.getElementById('sum-manual');
+      const elDpp = document.getElementById('sum-dpp');
+      const elTax = document.getElementById('sum-tax-details');
+      const elTot = document.getElementById('inv-total-preview');
+      if (elDo) elDo.textContent = formatRupiah(subDO);
+      if (elMan) elMan.textContent = formatRupiah(subManual);
+      if (elDpp) elDpp.textContent = formatRupiah(dpp);
+      if (elTax) elTax.innerHTML = taxHtml;
+      if (elTot) elTot.textContent = formatRupiah(total);
     }
 
     function handleInvoiceSubmit(e) {
       e.preventDefault();
-      const id = document.getElementById('inv-id').value.trim();
+      const id = document.getElementById('inv-id').value;
       const no = document.getElementById('inv-no').value.trim();
-      const tgl = document.getElementById('inv-date').value;
-      const due = document.getElementById('inv-due').value;
-      const cust = document.getElementById('inv-customer').value;
+      const tgl = document.getElementById('inv-tgl').value;
+      const tempo = document.getElementById('inv-tempo').value;
+      const cust = document.getElementById('inv-cust').value;
+      const ket = document.getElementById('inv-ket').value.trim();
+      const mode = document.querySelector('input[name="inv-mode"]:checked')?.value || 'do';
 
-      const selectedDOs = Array.from(document.querySelectorAll('.inv-do-check:checked')).map(c => c.value);
-      const manualItems = [];
-      document.querySelectorAll('.manual-item-row').forEach(row => {
-        const nama = row.querySelector('.m-nama').value.trim();
-        const qty = Number(row.querySelector('.m-qty').value || 0);
-        const harga = Number(row.querySelector('.m-harga').value || 0);
-        if (nama && qty > 0) manualItems.push({ nama, qty, harga, total: qty * harga });
-      });
-
-      if (selectedDOs.length === 0 && manualItems.length === 0) {
-        showToast('Pilih minimal 1 DO atau tambahkan 1 item manual!', 'error');
-        return;
+      const daftarDO = [];
+      let subDO = 0;
+      if (mode === 'do' || mode === 'both') {
+        document.querySelectorAll('.inv-do-cb:checked').forEach(cb => {
+          daftarDO.push(cb.value);
+          subDO += Number(cb.dataset.nilai || 0);
+        });
       }
 
-      const calc = recalcInvoice();
+      const itemManual = [];
+      let subManual = 0;
+      if (mode === 'manual' || mode === 'both') {
+        document.querySelectorAll('.inv-manual-row').forEach(row => {
+          const desc = row.querySelector('.inv-man-desc')?.value.trim() || 'Item Manual';
+          const qty = Number(row.querySelector('.inv-man-qty')?.value || 0);
+          const harga = Number(row.querySelector('.inv-man-harga')?.value || 0);
+          const nom = qty * harga;
+          if (nom > 0) {
+            itemManual.push({ deskripsi: desc, qty, harga, nominal: nom });
+            subManual += nom;
+          }
+        });
+      }
+
+      const subtotal = subDO + subManual;
+      const pajakList = [];
+      let totalPajak = 0;
+      document.querySelectorAll('.inv-tax-row').forEach(row => {
+        const nama = row.querySelector('.inv-tax-name')?.value.trim() || 'Pajak';
+        const pct = Number(row.querySelector('.inv-tax-pct')?.value || 0);
+        const isPph = row.querySelector('.inv-tax-type')?.value === 'sub';
+        if (pct > 0) {
+          const nom = Math.round(subtotal * (pct / 100)) * (isPph ? -1 : 1);
+          pajakList.push({ nama, persen: pct, nominal: nom, isPph });
+          totalPajak += nom;
+        }
+      });
+      const totalInvoice = subtotal + totalPajak;
+
       DB.INVOICE.unshift({
         ID_INVOICE: id,
         NO_INVOICE: no,
         TANGGAL_INVOICE: tgl,
         ID_CUSTOMER: cust,
-        DAFTAR_DO: selectedDOs,
-        ITEM_MANUAL: manualItems,
-        SUBTOTAL: calc.subtotal,
-        PAJAK_LIST: calc.pajakList,
-        TOTAL_PAJAK: calc.totalPajak,
-        TOTAL_INVOICE: calc.totalInvoice,
-        TANGGAL_JATUH_TEMPO: due,
+        DAFTAR_DO: daftarDO,
+        ITEM_MANUAL: itemManual,
+        SUBTOTAL: subtotal,
+        PAJAK_LIST: pajakList,
+        TOTAL_PAJAK: totalPajak,
+        TOTAL_INVOICE: totalInvoice,
+        TANGGAL_JATUH_TEMPO: tempo,
         TOTAL_DIBAYAR: 0,
-        SISA_TAGIHAN: calc.totalInvoice,
+        SISA_TAGIHAN: totalInvoice,
         STATUS: 'Belum Bayar',
-        DIBUAT_OLEH: currentUser.USERNAME,
-        CREATED_AT: new Date().toISOString().split('T')[0]
+        KETERANGAN: ket,
+        DIBUAT_OLEH: currentUser ? currentUser.USERNAME : 'system',
+        CREATED_AT: new Date().toISOString().slice(0, 10)
       });
-
       saveDB();
-      addAuditLog('CREATE', 'INVOICE', id, `Membuat Invoice ${no}`);
+      addAuditLog('CREATE', 'INVOICE', id, `Membuat invoice ${no} senilai ${formatRupiah(totalInvoice)}`);
       showToast('Invoice berhasil dibuat!');
       document.getElementById('dynamic-form').onsubmit = handleFormSubmit;
       closeFormModal();
       renderModule();
-    }
-
-    // ==========================================
-    // 9. DETAIL MODAL & DELETE CONFIRMATION
-    // ==========================================
-    function openDetailModal(modId, id) {
-      const cfg = MODULE_CONFIG[modId];
-      const row = DB[cfg.tableKey].find(x => x[cfg.idKey] === id);
-      if (!row) return;
-
-      document.getElementById('detail-modal-title').textContent = `Rincian ${cfg.title} (${id})`;
-      let html = '<div class="grid grid-cols-1 sm:grid-cols-2 gap-3">';
-      Object.entries(row).forEach(([k, v]) => {
-        if (['DAFTAR_DO', 'ITEM_MANUAL', 'PAJAK_LIST', 'PASSWORD_HASH'].includes(k)) return;
-        let displayVal = v;
-        if (k === 'ID_CUSTOMER') displayVal = getCustomerName(v);
-        if (k === 'ID_TUJUAN') displayVal = getTujuanName(v);
-        if (k === 'ID_PRODUK') displayVal = getProdukName(v);
-        if (k === 'ID_DRIVER') displayVal = getDriverName(v);
-        if (k === 'ID_INVOICE') displayVal = getInvoiceNo(v);
-        if (['ONGKOS_ANGKUT', 'BIAYA_OPERASIONAL', 'JUMLAH', 'SUBTOTAL', 'TOTAL_PAJAK', 'TOTAL_INVOICE', 'TOTAL_DIBAYAR', 'SISA_TAGIHAN', 'JUMLAH_BAYAR'].includes(k)) {
-          displayVal = formatRupiah(v);
-        }
-        html += `<div class="p-2.5 bg-slate-50 rounded-xl border border-slate-100"><div class="text-[10px] font-bold text-slate-400 uppercase">${k.replace(/_/g, ' ')}</div><div class="text-xs font-semibold text-slate-800 mt-0.5">${displayVal ?? '-'}</div></div>`;
-      });
-      html += '</div>';
-
-      if (modId === 'customer') {
-        const tujs = DB.MASTER_TUJUAN.filter(t => t.ID_CUSTOMER === id);
-        html += `<div class="mt-4 pt-4 border-t border-slate-100"><h4 class="text-xs font-bold text-slate-600 uppercase mb-2">Daftar Tujuan (${tujs.length})</h4>` +
-          (tujs.length ? tujs.map(t => `<div class="flex justify-between text-xs p-2 bg-slate-50 rounded-lg mb-1"><span>${t.NAMA_TUJUAN} (${t.KOTA})</span><span class="font-bold">${formatRupiah(t.ONGKOS_ANGKUT)}/L</span></div>`).join('') : '<p class="text-xs text-slate-400">Belum ada tujuan.</p>') + '</div>';
-      }
-
-      if (modId === 'invoice') {
-        const doList = row.DAFTAR_DO || [];
-        html += `<div class="mt-4 pt-4 border-t border-slate-100"><h4 class="text-xs font-bold text-slate-600 uppercase mb-2">Daftar DO (${doList.length})</h4>` +
-          (doList.length ? doList.map(doId => {
-            const d = DB.DO.find(x => x.ID_DO === doId);
-            if (!d) return `<div class="text-xs p-2 bg-slate-50 rounded-lg mb-1">${doId}</div>`;
-            const tuj = DB.MASTER_TUJUAN.find(t => t.ID_TUJUAN === d.ID_TUJUAN);
-            const ongkos = tuj ? Number(tuj.ONGKOS_ANGKUT) : 0;
-            const totalDo = Number(d.KAPASITAS_MOBIL || 0) * ongkos;
-            return `<div class="flex justify-between text-xs p-2 bg-slate-50 rounded-lg mb-1"><span>${d.NO_DO} (${getTujuanName(d.ID_TUJUAN)})</span><span class="font-bold">${formatRupiah(totalDo)}</span></div>`;
-          }).join('') : '<p class="text-xs text-slate-400">Tidak menggunakan DO.</p>') + '</div>';
-
-        const manualList = row.ITEM_MANUAL || [];
-        html += `<div class="mt-4 pt-4 border-t border-slate-100"><h4 class="text-xs font-bold text-slate-600 uppercase mb-2">Barang / Jasa Manual (${manualList.length})</h4>` +
-          (manualList.length ? manualList.map(m => `<div class="flex justify-between text-xs p-2 bg-slate-50 rounded-lg mb-1"><span>${m.nama} (${m.qty} × ${formatRupiah(m.harga)})</span><span class="font-bold">${formatRupiah(m.total)}</span></div>`).join('') : '<p class="text-xs text-slate-400">Tidak ada item manual.</p>') + '</div>';
-
-        const pajakList = row.PAJAK_LIST || [];
-        html += `<div class="mt-4 pt-4 border-t border-slate-100"><h4 class="text-xs font-bold text-slate-600 uppercase mb-2">Rincian Pajak</h4>` +
-          (pajakList.length ? pajakList.map(p => `<div class="flex justify-between text-xs p-2 bg-slate-50 rounded-lg mb-1"><span>${p.nama} (${p.persen}%)</span><span class="font-bold ${p.isPph ? 'text-rose-600' : 'text-emerald-600'}">${p.isPph ? '-' : '+'} ${formatRupiah(Math.abs(p.nominal))}</span></div>`).join('') : '<p class="text-xs text-slate-400">Tidak ada pajak.</p>') + '</div>';
-
-        const pays = DB.PEMBAYARAN.filter(p => p.ID_INVOICE === id);
-        html += `<div class="mt-4 pt-4 border-t border-slate-100"><h4 class="text-xs font-bold text-slate-600 uppercase mb-2">Riwayat Pembayaran (${pays.length})</h4>` +
-          (pays.length ? pays.map(p => `<div class="flex justify-between text-xs p-2 bg-emerald-50 rounded-lg mb-1"><span>${p.TANGGAL_BAYAR} (${p.METODE_BAYAR})</span><span class="font-bold text-emerald-700">${formatRupiah(p.JUMLAH_BAYAR)}</span></div>`).join('') : '<p class="text-xs text-slate-400">Belum ada pembayaran.</p>') + '</div>';
-      }
-
-      document.getElementById('detail-modal-body').innerHTML = html;
-      document.getElementById('detail-modal').classList.remove('hidden');
-      document.getElementById('detail-modal').classList.add('flex');
     }
 
     function closeDetailModal() {
@@ -1733,24 +1706,67 @@
       document.getElementById('detail-modal').classList.remove('flex');
     }
 
-    function confirmDelete(modId, id) {
-      const cfg = MODULE_CONFIG[modId];
-      const row = DB[cfg.tableKey].find(x => x[cfg.idKey] === id);
-      if (!canDeleteRow(modId, row)) {
-        showToast('Anda tidak memiliki izin atau data ini terkunci!', 'error');
+    function closeFormModal() {
+      document.getElementById('form-modal').classList.add('hidden');
+      document.getElementById('form-modal').classList.remove('flex');
+    }
+
+    function handleFormSubmit(e) {
+      e.preventDefault();
+      const cfg = MODULE_CONFIG[currentModule];
+      if (!cfg) return;
+
+      const record = {};
+      cfg.fields.forEach(f => {
+        const el = document.getElementById(`fld-${f.key}`);
+        if (!el) return;
+        record[f.key] = f.type === 'number' ? Number(el.value || 0) : el.value.trim();
+      });
+
+      if (currentModule === 'do' && record.KAPASITAS_TANGKI > 0 && record.JUMLAH_AKTUAL > record.KAPASITAS_TANGKI) {
+        showToast(`Jumlah aktual (${formatNumber(record.JUMLAH_AKTUAL)} L) melebihi kapasitas tangki (${formatNumber(record.KAPASITAS_TANGKI)} L)!`, 'error');
         return;
       }
-      document.getElementById('confirm-modal-text').textContent = `Yakin ingin menghapus ${cfg.title} (${id})?`;
-      document.getElementById('confirm-delete-btn').onclick = () => {
-        DB[cfg.tableKey] = DB[cfg.tableKey].filter(x => x[cfg.idKey] !== id);
-        saveDB();
-        addAuditLog('DELETE', modId.toUpperCase(), id, `Menghapus data ${cfg.title}`);
-        showToast('Data berhasil dihapus!', 'info');
-        closeConfirmModal();
-        renderModule();
-      };
-      document.getElementById('confirm-modal').classList.remove('hidden');
-      document.getElementById('confirm-modal').classList.add('flex');
+
+      const list = DB[cfg.tableKey] || [];
+      if (editingId) {
+        const idx = list.findIndex(x => x[cfg.idKey] === editingId);
+        if (idx !== -1) {
+          DB[cfg.tableKey][idx] = { ...list[idx], ...record };
+          addAuditLog('UPDATE', currentModule.toUpperCase(), editingId, `Memperbarui data ${editingId}`);
+          showToast('Data berhasil diperbarui!');
+        }
+      } else {
+        const newId = record[cfg.idKey];
+        if (list.some(x => x[cfg.idKey] === newId)) {
+          showToast(`ID ${newId} sudah digunakan!`, 'error');
+          return;
+        }
+        record.CREATED_AT = new Date().toISOString().slice(0, 10);
+        if (currentModule === 'do') record.DIBUAT_OLEH = currentUser ? currentUser.USERNAME : 'system';
+        if (currentModule === 'pengeluaran' || currentModule === 'pembayaran') {
+          record.DICATAT_OLEH = currentUser ? currentUser.USERNAME : 'system';
+        }
+        DB[cfg.tableKey].unshift(record);
+        addAuditLog('CREATE', currentModule.toUpperCase(), newId, `Menambahkan data ${newId}`);
+        showToast('Data berhasil ditambahkan!');
+      }
+
+      if (currentModule === 'pembayaran' && record.ID_INVOICE) {
+        const inv = DB.INVOICE.find(x => x.ID_INVOICE === record.ID_INVOICE);
+        if (inv) {
+          const totalBayar = DB.PEMBAYARAN
+            .filter(p => p.ID_INVOICE === inv.ID_INVOICE)
+            .reduce((s, p) => s + Number(p.JUMLAH_BAYAR || 0), 0);
+          inv.TOTAL_DIBAYAR = totalBayar;
+          inv.SISA_TAGIHAN = Math.max(0, Number(inv.TOTAL_INVOICE || 0) - totalBayar);
+          inv.STATUS = inv.SISA_TAGIHAN <= 0 ? 'Lunas' : (totalBayar > 0 ? 'Sebagian' : 'Belum Bayar');
+        }
+      }
+
+      saveDB();
+      closeFormModal();
+      renderModule();
     }
 
     function closeConfirmModal() {
@@ -1758,24 +1774,20 @@
       document.getElementById('confirm-modal').classList.remove('flex');
     }
 
-    // ==========================================
-    // 10. EXPORT CSV
-    // ==========================================
-    function exportCSV(modId) {
-      const cfg = MODULE_CONFIG[modId];
-      const data = getFilteredData(cfg);
-      if (data.length === 0) { showToast('Tidak ada data untuk diekspor!', 'warning'); return; }
-      const headers = cfg.columns.map(c => c.label);
-      const rows = data.map(r => cfg.columns.map(c => `"${String(c.format ? c.format(r[c.key], r) : (r[c.key] ?? '')).replace(/"/g, '""')}"`).join(','));
-      const csv = [headers.join(','), ...rows].join('\n');
-      const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = `NRE_${modId}_${new Date().toISOString().slice(0,10)}.csv`;
-      a.click();
-      URL.revokeObjectURL(url);
-      showToast('File CSV berhasil diunduh!');
+    function confirmDelete(id) {
+      const cfg = MODULE_CONFIG[currentModule];
+      if (!cfg) return;
+      document.getElementById('confirm-modal-text').textContent = `Hapus data ${id}?`;
+      document.getElementById('confirm-delete-btn').onclick = () => {
+        DB[cfg.tableKey] = DB[cfg.tableKey].filter(x => x[cfg.idKey] !== id);
+        saveDB();
+        addAuditLog('DELETE', currentModule.toUpperCase(), id, `Menghapus data ${id}`);
+        showToast('Data berhasil dihapus!', 'info');
+        closeConfirmModal();
+        renderModule();
+      };
+      document.getElementById('confirm-modal').classList.remove('hidden');
+      document.getElementById('confirm-modal').classList.add('flex');
     }
   </script>
 </body>
