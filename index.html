@@ -1,0 +1,2947 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>NRE System - Manajemen Operasional, Logistik & Keuangan</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
+  <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-database-compat.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <style id="dynamic-theme-style"></style>
+  <style>
+    body { font-family: 'Inter', sans-serif; }
+    .custom-scrollbar::-webkit-scrollbar { width: 6px; height: 6px; }
+    .custom-scrollbar::-webkit-scrollbar-track { background: #f1f5f9; }
+    .custom-scrollbar::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 9999px; }
+    .custom-scrollbar::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+    @media print {
+      body * { visibility: hidden; }
+      #print-section, #print-section * { visibility: visible; }
+      #print-section {
+        position: absolute;
+        left: 0;
+        top: 0;
+        width: 100%;
+        display: block !important;
+        background: #ffffff;
+        color: #0f172a;
+      }
+      @page { size: A4; margin: 15mm; }
+    }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-800 antialiased selection:bg-indigo-100 selection:text-indigo-700">
+
+  <!-- Print / PDF Container -->
+  <div id="print-section" class="hidden"></div>
+
+  <!-- Toast Notification -->
+  <div id="toast-container" class="fixed top-4 right-4 z-50 flex flex-col gap-2 max-w-sm w-full pointer-events-none"></div>
+
+  <!-- LOGIN VIEW -->
+  <div id="login-view" class="min-h-screen flex items-center justify-center p-4 bg-gradient-to-br from-slate-900 via-indigo-950 to-slate-900">
+    <div class="w-full max-w-md bg-white rounded-2xl shadow-2xl overflow-hidden border border-slate-100">
+      <div class="p-6 sm:p-8">
+        <div class="flex items-center gap-3 mb-6">
+          <div id="login-logo-box" class="w-12 h-12 rounded-xl bg-indigo-600 text-white flex items-center justify-center shadow-lg shadow-indigo-500/30 overflow-hidden shrink-0">
+            <i id="login-app-icon" class="fa-solid fa-truck-fast text-xl"></i>
+          </div>
+          <div>
+            <h1 id="login-app-name" class="text-xl font-extrabold text-slate-900 tracking-tight">NRE SYSTEM</h1>
+            <p id="login-app-subtitle" class="text-xs text-slate-500 font-medium">Operasional, Logistik & Keuangan</p>
+          </div>
+        </div>
+
+        <form id="login-form" onsubmit="handleLogin(event)" class="space-y-4">
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 uppercase tracking-wider mb-1.5">Username</label>
+            <div class="relative">
+              <i class="fa-solid fa-user absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 text-sm"></i>
+              <input type="text" id="login-username" required placeholder="Masukkan username"
+                class="w-full pl-10 pr-4 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 transition" />
+            </div>
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 uppercase tracking-wider mb-1.5">Password</label>
+            <div class="relative">
+              <i class="fa-solid fa-lock absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 text-sm"></i>
+              <input type="password" id="login-password" required placeholder="Masukkan password"
+                class="w-full pl-10 pr-4 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 transition" />
+            </div>
+          </div>
+          <button type="submit"
+            class="w-full py-2.5 px-4 bg-indigo-600 hover:bg-indigo-700 text-white font-semibold rounded-xl shadow-md shadow-indigo-500/20 transition flex items-center justify-center gap-2 text-sm">
+            <i class="fa-solid fa-right-to-bracket"></i> Masuk ke Sistem
+          </button>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- MAIN APP VIEW -->
+  <div id="app-view" class="hidden min-h-screen flex flex-col md:flex-row">
+    <!-- Mobile Sidebar Overlay -->
+    <div id="sidebar-overlay" onclick="toggleSidebar()" class="fixed inset-0 bg-slate-900/50 z-30 hidden md:hidden backdrop-blur-sm"></div>
+
+    <!-- Sidebar -->
+    <aside id="sidebar" class="fixed md:sticky top-0 left-0 z-40 h-screen w-64 bg-slate-900 text-slate-300 flex flex-col transition-transform duration-300 -translate-x-full md:translate-x-0 shrink-0">
+      <div class="p-5 flex items-center justify-between border-b border-slate-800">
+        <div class="flex items-center gap-3">
+          <div id="sidebar-logo-box" class="w-9 h-9 rounded-xl bg-indigo-600 text-white flex items-center justify-center shadow overflow-hidden shrink-0">
+            <i id="sidebar-app-icon" class="fa-solid fa-truck-fast"></i>
+          </div>
+          <div>
+            <div id="sidebar-app-name" class="font-bold text-white text-sm tracking-wide">NRE SYSTEM</div>
+            <div id="user-role-badge" class="text-[10px] font-semibold uppercase tracking-wider text-indigo-400">ROLE</div>
+          </div>
+        </div>
+        <button onclick="toggleSidebar()" class="md:hidden text-slate-400 hover:text-white p-1">
+          <i class="fa-solid fa-xmark text-lg"></i>
+        </button>
+      </div>
+
+      <nav id="sidebar-nav" class="flex-1 overflow-y-auto custom-scrollbar p-3 space-y-1"></nav>
+
+      <div class="p-4 border-t border-slate-800 bg-slate-900/80">
+        <div class="flex items-center gap-3 mb-3">
+          <div class="w-9 h-9 rounded-full bg-slate-800 text-indigo-400 flex items-center justify-center font-bold text-sm" id="user-avatar">A</div>
+          <div class="min-w-0 flex-1">
+            <div id="user-display-name" class="text-xs font-bold text-white truncate">Nama User</div>
+            <div id="user-display-username" class="text-[11px] text-slate-400 truncate">@username</div>
+          </div>
+        </div>
+        <div class="flex gap-2">
+          <button onclick="openEditProfileModal()" class="flex-1 py-2 px-3 rounded-xl bg-slate-800 hover:bg-indigo-600/30 hover:text-indigo-300 text-slate-300 text-xs font-semibold transition flex items-center justify-center gap-1.5">
+            <i class="fa-solid fa-user-pen"></i> Profil
+          </button>
+          <button onclick="handleLogout()" class="flex-1 py-2 px-3 rounded-xl bg-slate-800 hover:bg-rose-600/20 hover:text-rose-400 text-slate-300 text-xs font-semibold transition flex items-center justify-center gap-1.5">
+            <i class="fa-solid fa-right-from-bracket"></i> Keluar
+          </button>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Main Content -->
+    <div class="flex-1 flex flex-col min-w-0">
+      <!-- Topbar -->
+      <header class="sticky top-0 z-20 bg-white/90 backdrop-blur-md border-b border-slate-200 px-4 sm:px-6 py-3.5 flex items-center justify-between gap-4">
+        <div class="flex items-center gap-3">
+          <button onclick="toggleSidebar()" class="md:hidden p-2 rounded-xl border border-slate-200 text-slate-600 hover:bg-slate-50">
+            <i class="fa-solid fa-bars"></i>
+          </button>
+          <div>
+            <h2 id="page-title" class="text-base sm:text-lg font-bold text-slate-900">Dashboard</h2>
+            <p id="page-subtitle" class="text-xs text-slate-500 hidden sm:block">Ringkasan operasional & keuangan</p>
+          </div>
+        </div>
+        <div class="flex items-center gap-2"></div>
+      </header>
+
+      <!-- Content Area -->
+      <main id="main-content" class="flex-1 p-4 sm:p-6 max-w-full overflow-x-hidden"></main>
+    </div>
+  </div>
+
+  <!-- MODAL FORM (CRUD) -->
+  <div id="form-modal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm">
+    <div class="bg-white rounded-2xl shadow-2xl w-full max-w-2xl max-h-[90vh] flex flex-col overflow-hidden border border-slate-100">
+      <div class="px-6 py-4 border-b border-slate-100 flex items-center justify-between bg-slate-50/50">
+        <h3 id="form-modal-title" class="text-base font-bold text-slate-900">Form Data</h3>
+        <button onclick="closeFormModal()" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-100 transition">
+          <i class="fa-solid fa-xmark text-lg"></i>
+        </button>
+      </div>
+      <form id="dynamic-form" onsubmit="handleFormSubmit(event)" class="flex-1 overflow-y-auto custom-scrollbar p-6 space-y-4">
+        <div id="form-fields-container" class="grid grid-cols-1 sm:grid-cols-2 gap-4"></div>
+        <div class="pt-4 border-t border-slate-100 flex items-center justify-end gap-2">
+          <button type="button" onclick="closeFormModal()" class="px-4 py-2 rounded-xl border border-slate-200 text-slate-600 hover:bg-slate-50 text-sm font-semibold transition">Batal</button>
+          <button type="submit" class="px-5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold shadow-sm transition">Simpan</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL RINCIAN (DETAIL) -->
+  <div id="detail-modal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm">
+    <div class="bg-white rounded-2xl shadow-2xl w-full max-w-2xl max-h-[90vh] flex flex-col overflow-hidden border border-slate-100">
+      <div class="px-6 py-4 border-b border-slate-100 flex items-center justify-between bg-slate-50/50">
+        <h3 id="detail-modal-title" class="text-base font-bold text-slate-900">Rincian Data</h3>
+        <button onclick="closeDetailModal()" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-100 transition">
+          <i class="fa-solid fa-xmark text-lg"></i>
+        </button>
+      </div>
+      <div id="detail-modal-body" class="flex-1 overflow-y-auto custom-scrollbar p-6 space-y-4 text-sm"></div>
+      <div class="px-6 py-3 border-t border-slate-100 bg-slate-50/50 flex justify-end">
+        <button onclick="closeDetailModal()" class="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-900 text-white text-sm font-semibold transition">Tutup</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL KONFIRMASI HAPUS -->
+  <div id="confirm-modal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm">
+    <div class="bg-white rounded-2xl shadow-2xl w-full max-w-sm p-6 border border-slate-100 text-center">
+      <div class="w-12 h-12 rounded-full bg-rose-100 text-rose-600 flex items-center justify-center mx-auto mb-4">
+        <i class="fa-solid fa-triangle-exclamation text-xl"></i>
+      </div>
+      <h3 class="text-base font-bold text-slate-900 mb-1">Konfirmasi Hapus</h3>
+      <p id="confirm-modal-text" class="text-xs text-slate-500 mb-5">Apakah Anda yakin ingin menghapus data ini?</p>
+      <div class="flex items-center justify-center gap-2">
+        <button onclick="closeConfirmModal()" class="flex-1 py-2 px-4 rounded-xl border border-slate-200 text-slate-600 hover:bg-slate-50 text-sm font-semibold transition">Batal</button>
+        <button id="confirm-delete-btn" class="flex-1 py-2 px-4 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-sm font-semibold shadow-sm transition">Hapus</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // ==========================================
+    // 1. SEED DATA & PERSISTENCE (Firebase)
+    // ==========================================
+    const DEFAULT_DB = {
+      SETTINGS: {
+        APP_NAME: 'NRE SYSTEM',
+        APP_SUBTITLE: 'Operasional, Logistik & Keuangan',
+        APP_ICON: 'fa-truck-fast',
+        APP_LOGO: '',
+        THEME_COLOR: 'indigo',
+        ROLE_MENUS: {
+          operasional: ['dashboard', 'do', 'kendaraan', 'driver', 'produk'],
+          finance: ['dashboard', 'customer', 'tujuan', 'invoice', 'pembayaran', 'pengeluaran', 'labarugi'],
+          owner: ['dashboard', 'do', 'kendaraan', 'driver', 'produk', 'customer', 'tujuan', 'invoice', 'pembayaran', 'pengeluaran', 'labarugi', 'audit']
+        }
+      },
+      USERS: [
+        { ID: 'USR-01', USERNAME: 'admin', PASSWORD_HASH: 'admin123', NAMA: 'Administrator Utama', ROLE: 'admin', STATUS: 'Aktif', CREATED_AT: '2025-01-01', LAST_LOGIN: '-' },
+        { ID: 'USR-02', USERNAME: 'operasional', PASSWORD_HASH: 'ops123', NAMA: 'Budi Santoso (Ops)', ROLE: 'operasional', STATUS: 'Aktif', CREATED_AT: '2025-01-02', LAST_LOGIN: '-' },
+        { ID: 'USR-03', USERNAME: 'finance', PASSWORD_HASH: 'fin123', NAMA: 'Siti Aminah (Finance)', ROLE: 'finance', STATUS: 'Aktif', CREATED_AT: '2025-01-03', LAST_LOGIN: '-' },
+        { ID: 'USR-04', USERNAME: 'owner', PASSWORD_HASH: 'owner123', NAMA: 'Hendra Wijaya (Owner)', ROLE: 'owner', STATUS: 'Aktif', CREATED_AT: '2025-01-04', LAST_LOGIN: '-' }
+      ],
+      MASTER_CUSTOMER: [
+        { ID_CUSTOMER: 'CUST-01', NAMA_CUSTOMER: 'PT Energi Nusantara', ALAMAT: 'Jl. Sudirman No. 45, Palembang', NO_HP: '081234567890', EMAIL: 'logistik@energinusantara.co.id', NPWP: '01.234.567.8-301.000', STATUS: 'Aktif', CREATED_AT: '2025-01-10' },
+        { ID_CUSTOMER: 'CUST-02', NAMA_CUSTOMER: 'CV Maju Bersama', ALAMAT: 'Jl. Soekarno Hatta No. 12, Palembang', NO_HP: '081345678901', EMAIL: 'purchasing@majubersama.id', NPWP: '02.345.678.9-302.000', STATUS: 'Aktif', CREATED_AT: '2025-01-12' }
+      ],
+      MASTER_PRODUK: [
+        { ID_PRODUK: 'PRD-01', NAMA_PRODUK: 'Solar Industri (HSD)', SATUAN: 'Liter', DESKRIPSI: 'High Speed Diesel untuk industri', STATUS: 'Aktif', CREATED_AT: '2025-01-10' },
+        { ID_PRODUK: 'PRD-02', NAMA_PRODUK: 'Pertalite Industri', SATUAN: 'Liter', DESKRIPSI: 'BBM RON 90', STATUS: 'Aktif', CREATED_AT: '2025-01-11' }
+      ],
+      MASTER_TUJUAN: [
+        { ID_TUJUAN: 'TUJ-01', ID_CUSTOMER: 'CUST-01', NAMA_TUJUAN: 'Site Tambang Lahat', ALAMAT_TUJUAN: 'Kec. Merapi Barat, Lahat', KOTA: 'Lahat', PROVINSI: 'Sumatera Selatan', JARAK_KM: 210, ONGKOS_ANGKUT: 450, SATUAN_ONGKOS: 'Per Liter', STATUS: 'Aktif', CREATED_AT: '2025-01-10' },
+        { ID_TUJUAN: 'TUJ-02', ID_CUSTOMER: 'CUST-01', NAMA_TUJUAN: 'Depot Muara Enim', ALAMAT_TUJUAN: 'Jl. Lintas Sumatera, Muara Enim', KOTA: 'Muara Enim', PROVINSI: 'Sumatera Selatan', JARAK_KM: 185, ONGKOS_ANGKUT: 400, SATUAN_ONGKOS: 'Per Liter', STATUS: 'Aktif', CREATED_AT: '2025-01-11' },
+        { ID_TUJUAN: 'TUJ-03', ID_CUSTOMER: 'CUST-02', NAMA_TUJUAN: 'Pabrik Banyuasin', ALAMAT_TUJUAN: 'Kawasan Industri Tanjung Api-Api', KOTA: 'Banyuasin', PROVINSI: 'Sumatera Selatan', JARAK_KM: 65, ONGKOS_ANGKUT: 250, SATUAN_ONGKOS: 'Per Liter', STATUS: 'Aktif', CREATED_AT: '2025-01-12' }
+      ],
+      MASTER_KENDARAAN: [
+        { NO_POLISI: 'BG 8123 AB', JENIS_KENDARAAN: 'Tangki BBM', MERK: 'Hino', TIPE: 'FM 260 JD', KAPASITAS: 16000, LUAS_TANGKI: 16000, MASA_BERLAKU_KIM: '2027-05-20', MASA_BERLAKU_STNK: '2027-08-15', MASA_BERLAKU_KEUR: '2026-12-28', MASA_BERLAKU_TERA: '2027-03-10', MASA_BERLAKU_KPS: '2027-06-01', MASA_BERLAKU_SAFETY_ULANG: '2027-04-15', STATUS: 'Aktif', TAHUN_KENDARAAN: 2022, CREATED_AT: '2025-01-10' },
+        { NO_POLISI: 'BG 8456 CD', JENIS_KENDARAAN: 'Tangki BBM', MERK: 'Mitsubishi', TIPE: 'Fuso FN 527', KAPASITAS: 10000, LUAS_TANGKI: 10000, MASA_BERLAKU_KIM: '2026-12-15', MASA_BERLAKU_STNK: '2027-04-10', MASA_BERLAKU_KEUR: '2027-02-20', MASA_BERLAKU_TERA: '2027-01-25', MASA_BERLAKU_KPS: '2027-05-12', MASA_BERLAKU_SAFETY_ULANG: '2027-02-10', STATUS: 'Aktif', TAHUN_KENDARAAN: 2021, CREATED_AT: '2025-01-11' }
+      ],
+      MASTER_DRIVER: [
+        { ID_DRIVER: 'DRV-01', NAMA_DRIVER: 'Ahmad Fauzi', NIK: '1671012345670001', NO_HP: '081278901234', ALAMAT: 'Palembang', NO_SIM: '900112233445', JENIS_SIM: 'B2 Umum', MASA_BERLAKU_SIM: '2027-09-10', MASA_BERLAKU_HSSE: '2026-12-20', MASA_BERLAKU_ID_CARD: '2027-01-15', STATUS: 'Aktif', CREATED_AT: '2025-01-10' },
+        { ID_DRIVER: 'DRV-02', NAMA_DRIVER: 'Dedi Kurniawan', NIK: '1671023456780002', NO_HP: '081367890123', ALAMAT: 'Palembang', NO_SIM: '911223344556', JENIS_SIM: 'B1 Umum', MASA_BERLAKU_SIM: '2027-06-22', MASA_BERLAKU_HSSE: '2027-04-18', MASA_BERLAKU_ID_CARD: '2027-03-30', STATUS: 'Aktif', CREATED_AT: '2025-01-12' }
+      ],
+      DO: [
+        { ID_DO: 'DO-001', NO_DO: 'DO/NRE/2026/12/001', TANGGAL_DO: '2026-12-01', ID_CUSTOMER: 'CUST-01', ID_TUJUAN: 'TUJ-01', ID_PRODUK: 'PRD-01', KAPASITAS_MOBIL: 16000, KAPASITAS_TANGKI: 16000, JUMLAH_AKTUAL: 15950, SATUAN: 'Liter', ID_KENDARAAN: 'BG 8123 AB', ID_DRIVER: 'DRV-01', BIAYA_OPERASIONAL: 1500000, KETERANGAN: 'Pengiriman lancar', STATUS: 'Selesai', DIBUAT_OLEH: 'operasional', CREATED_AT: '2026-12-01' },
+        { ID_DO: 'DO-002', NO_DO: 'DO/NRE/2026/12/002', TANGGAL_DO: '2026-12-02', ID_CUSTOMER: 'CUST-01', ID_TUJUAN: 'TUJ-02', ID_PRODUK: 'PRD-01', KAPASITAS_MOBIL: 10000, KAPASITAS_TANGKI: 10000, JUMLAH_AKTUAL: 10000, SATUAN: 'Liter', ID_KENDARAAN: 'BG 8456 CD', ID_DRIVER: 'DRV-02', BIAYA_OPERASIONAL: 1200000, KETERANGAN: 'Menunggu bongkar', STATUS: 'Dalam Perjalanan', DIBUAT_OLEH: 'operasional', CREATED_AT: '2026-12-02' }
+      ],
+      PENGELUARAN: [
+        { ID_BIAYA: 'EXP-001', ID_DO: 'DO-001', TANGGAL_BIAYA: '2026-12-01', KATEGORI: 'Uang Jalan Driver', DESKRIPSI: 'Uang Jalan ke Site Tambang Lahat', JUMLAH: 1500000, DICATAT_OLEH: 'operasional', CREATED_AT: '2026-12-01' },
+        { ID_BIAYA: 'EXP-002', ID_DO: 'DO-002', TANGGAL_BIAYA: '2026-12-02', KATEGORI: 'Uang Jalan Driver', DESKRIPSI: 'Uang Jalan ke Depot Muara Enim', JUMLAH: 1200000, DICATAT_OLEH: 'operasional', CREATED_AT: '2026-12-02' },
+        { ID_BIAYA: 'EXP-003', ID_DO: '', TANGGAL_BIAYA: '2026-12-02', KATEGORI: 'Pembelian ATK', DESKRIPSI: 'Kertas A4, Tinta Printer, Materai', JUMLAH: 350000, DICATAT_OLEH: 'finance', CREATED_AT: '2026-12-02' }
+      ],
+      INVOICE: [
+        {
+          ID_INVOICE: 'INV-001', NO_INVOICE: 'INV/NRE/2026/12/001', TANGGAL_INVOICE: '2026-12-02',
+          ID_CUSTOMER: 'CUST-01', ID_TUJUAN: 'TUJ-01', DAFTAR_DO: ['DO-001'], ITEM_MANUAL: [],
+          SUBTOTAL: 7200000, PAJAK_LIST: [{ nama: 'PPn', persen: 11, nominal: 792000, isPph: false }, { nama: 'PPh 23', persen: 2, nominal: -144000, isPph: true }],
+          TOTAL_PAJAK: 648000, TOTAL_INVOICE: 7848000, TANGGAL_JATUH_TEMPO: '2026-12-16',
+          TOTAL_DIBAYAR: 3000000, SISA_TAGIHAN: 4848000, STATUS: 'Sebagian', KETERANGAN: 'Tagihan DO-001', DIBUAT_OLEH: 'finance', CREATED_AT: '2026-12-02'
+        }
+      ],
+      PEMBAYARAN: [
+        { ID_PEMBAYARAN: 'PAY-001', ID_INVOICE: 'INV-001', TANGGAL_BAYAR: '2026-12-03', JUMLAH_BAYAR: 3000000, METODE_BAYAR: 'Transfer Bank', NO_REFERENSI: 'TRF-882910', KETERANGAN: 'DP Pembayaran Tahap 1', DICATAT_OLEH: 'finance', CREATED_AT: '2026-12-03' }
+      ],
+      LOG_LOGIN: [],
+      AUDIT_LOG: []
+    };
+
+    const firebaseConfig = {
+      apiKey: "AIzaSyCQKbHNa53uvvAVMOdwjjZZFfD7tanpimU",
+      authDomain: "nrems-25af9.firebaseapp.com",
+      databaseURL: "https://nrems-25af9-default-rtdb.asia-southeast1.firebasedatabase.app",
+      projectId: "nrems-25af9",
+      storageBucket: "nrems-25af9.firebasestorage.app",
+      messagingSenderId: "152156055327",
+      appId: "1:152156055327:web:d9d97e997aebeb68e7b22a",
+      measurementId: "G-3RMLM74VKC"
+    };
+    firebase.initializeApp(firebaseConfig);
+    const rtdb = firebase.database().ref('NRE_SYSTEM_DB_V1');
+
+    let DB = JSON.parse(JSON.stringify(DEFAULT_DB));
+    function saveDB() {
+      rtdb.set(DB);
+    }
+
+    rtdb.on('value', (snapshot) => {
+      const data = snapshot.val();
+      if (data) {
+        Object.keys(DEFAULT_DB).forEach(k => {
+          if (k === 'SETTINGS') {
+            DB.SETTINGS = data.SETTINGS ? {
+              ...DEFAULT_DB.SETTINGS,
+              ...data.SETTINGS,
+              ROLE_MENUS: { ...DEFAULT_DB.SETTINGS.ROLE_MENUS, ...(data.SETTINGS.ROLE_MENUS || {}) }
+            } : JSON.parse(JSON.stringify(DEFAULT_DB.SETTINGS));
+          } else {
+            DB[k] = data[k] ? (Array.isArray(data[k]) ? data[k] : Object.values(data[k])) : [];
+          }
+        });
+        applyThemeSettings();
+        if (currentUser) {
+          renderSidebar();
+          renderModule();
+        }
+      } else {
+        rtdb.set(DEFAULT_DB);
+      }
+    });
+
+    let currentUser = null;
+    let currentModule = 'dashboard';
+    let editingId = null;
+    let filters = { search: '', month: '', year: '', customer: '', tujuan: '', status: '' };
+    let dashPivotBy = 'customer';
+    let dashCharts = {};
+
+    // ==========================================
+    // 1B. THEME & SETTINGS APPLIER
+    // ==========================================
+    const THEME_PALETTES = {
+      indigo:  { c600: '#4f46e5', c700: '#4338ca', c500: '#6366f1', c400: '#818cf8', c100: '#e0e7ff', c50: '#eef2ff' },
+      emerald: { c600: '#059669', c700: '#047857', c500: '#10b981', c400: '#34d399', c100: '#d1fae5', c50: '#ecfdf5' },
+      blue:    { c600: '#2563eb', c700: '#1d4ed8', c500: '#3b82f6', c400: '#60a5fa', c100: '#dbeafe', c50: '#eff6ff' },
+      rose:    { c600: '#e11d48', c700: '#be123c', c500: '#f43f5e', c400: '#fb7185', c100: '#ffe4e6', c50: '#fff1f2' },
+      amber:   { c600: '#d97706', c700: '#b45309', c500: '#f59e0b', c400: '#fbbf24', c100: '#fef3c7', c50: '#fffbeb' },
+      slate:   { c600: '#334155', c700: '#1e293b', c500: '#475569', c400: '#94a3b8', c100: '#f1f5f9', c50: '#f8fafc' }
+    };
+
+    function applyThemeSettings() {
+      const s = DB.SETTINGS || DEFAULT_DB.SETTINGS;
+      const loginName = document.getElementById('login-app-name');
+      const loginSub = document.getElementById('login-app-subtitle');
+      const loginBox = document.getElementById('login-logo-box');
+      const sideName = document.getElementById('sidebar-app-name');
+      const sideBox = document.getElementById('sidebar-logo-box');
+
+      if (loginName) loginName.textContent = s.APP_NAME || 'NRE SYSTEM';
+      if (loginSub) loginSub.textContent = s.APP_SUBTITLE || 'Operasional, Logistik & Keuangan';
+      if (loginBox) {
+        if (s.APP_LOGO) {
+          loginBox.innerHTML = `<img src="${s.APP_LOGO}" alt="Logo" class="w-full h-full object-contain bg-white p-0.5" />`;
+        } else {
+          loginBox.innerHTML = `<i id="login-app-icon" class="fa-solid ${s.APP_ICON || 'fa-truck-fast'} text-xl"></i>`;
+        }
+      }
+      if (sideName) sideName.textContent = s.APP_NAME || 'NRE SYSTEM';
+      if (sideBox) {
+        if (s.APP_LOGO) {
+          sideBox.innerHTML = `<img src="${s.APP_LOGO}" alt="Logo" class="w-full h-full object-contain bg-white p-0.5" />`;
+        } else {
+          sideBox.innerHTML = `<i id="sidebar-app-icon" class="fa-solid ${s.APP_ICON || 'fa-truck-fast'}"></i>`;
+        }
+      }
+      document.title = `${s.APP_NAME || 'NRE System'} - ${s.APP_SUBTITLE || 'Manajemen'}`;
+
+      const pal = THEME_PALETTES[s.THEME_COLOR] || THEME_PALETTES.indigo;
+      const styleEl = document.getElementById('dynamic-theme-style');
+      if (styleEl) {
+        styleEl.textContent = `
+          .bg-indigo-600 { background-color: ${pal.c600} !important; }
+          .hover\\:bg-indigo-700:hover { background-color: ${pal.c700} !important; }
+          .text-indigo-600 { color: ${pal.c600} !important; }
+          .text-indigo-700 { color: ${pal.c700} !important; }
+          .text-indigo-400 { color: ${pal.c400} !important; }
+          .bg-indigo-50 { background-color: ${pal.c50} !important; }
+          .bg-indigo-100 { background-color: ${pal.c100} !important; }
+          .border-indigo-100 { border-color: ${pal.c100} !important; }
+          .focus\\:ring-indigo-500:focus { --tw-ring-color: ${pal.c500} !important; }
+          .focus\\:border-indigo-500:focus { border-color: ${pal.c500} !important; }
+        `;
+      }
+    }
+
+    // ==========================================
+    // 2. HELPERS & FORMATTERS
+    // ==========================================
+    function generateNextId(tableKey, idKey, prefix, padLen = 3) {
+      const list = DB[tableKey] || [];
+      let maxNum = 0;
+      list.forEach(item => {
+        const val = String(item[idKey] || '');
+        if (val.startsWith(prefix)) {
+          const num = parseInt(val.slice(prefix.length), 10);
+          if (!isNaN(num) && num > maxNum) maxNum = num;
+        }
+      });
+      return prefix + String(maxNum + 1).padStart(padLen, '0');
+    }
+
+    function formatRupiah(num) {
+      return 'Rp ' + Number(num || 0).toLocaleString('id-ID');
+    }
+    function formatNumber(num) {
+      return Number(num || 0).toLocaleString('id-ID');
+    }
+    function getCustomerName(id) {
+      const c = DB.MASTER_CUSTOMER.find(x => x.ID_CUSTOMER === id);
+      return c ? c.NAMA_CUSTOMER : id || '-';
+    }
+    function getTujuanName(id) {
+      const t = DB.MASTER_TUJUAN.find(x => x.ID_TUJUAN === id);
+      return t ? t.NAMA_TUJUAN : id || '-';
+    }
+    function getProdukName(id) {
+      const p = DB.MASTER_PRODUK.find(x => x.ID_PRODUK === id);
+      return p ? p.NAMA_PRODUK : id || '-';
+    }
+    function getDriverName(id) {
+      const d = DB.MASTER_DRIVER.find(x => x.ID_DRIVER === id);
+      return d ? d.NAMA_DRIVER : id || '-';
+    }
+    function getInvoiceNo(id) {
+      const inv = DB.INVOICE.find(x => x.ID_INVOICE === id);
+      return inv ? inv.NO_INVOICE : id || '-';
+    }
+    function showToast(msg, type = 'success') {
+      const container = document.getElementById('toast-container');
+      const colors = {
+        success: 'bg-emerald-600 text-white',
+        error: 'bg-rose-600 text-white',
+        info: 'bg-indigo-600 text-white',
+        warning: 'bg-amber-500 text-white'
+      };
+      const icons = {
+        success: 'fa-circle-check',
+        error: 'fa-circle-xmark',
+        info: 'fa-circle-info',
+        warning: 'fa-triangle-exclamation'
+      };
+      const el = document.createElement('div');
+      el.className = `${colors[type] || colors.info} px-4 py-3 rounded-xl shadow-lg flex items-center gap-2.5 text-xs font-semibold pointer-events-auto transition-all duration-300`;
+      el.innerHTML = `<i class="fa-solid ${icons[type] || icons.info} text-sm"></i><span>${msg}</span>`;
+      container.appendChild(el);
+      setTimeout(() => {
+        el.classList.add('opacity-0', 'translate-x-4');
+        setTimeout(() => el.remove(), 300);
+      }, 3000);
+    }
+
+    function addAuditLog(aksi, modul, idRef, deskripsi) {
+      DB.AUDIT_LOG.unshift({
+        ID_AUDIT: 'AUD-' + Date.now(),
+        USERNAME: currentUser ? currentUser.USERNAME : 'system',
+        ROLE: currentUser ? currentUser.ROLE : '-',
+        AKSI: aksi,
+        MODUL: modul,
+        ID_REFERENSI: idRef,
+        DESKRIPSI: deskripsi,
+        WAKTU: new Date().toLocaleString('id-ID')
+      });
+      if (DB.AUDIT_LOG.length > 100) DB.AUDIT_LOG.pop();
+      saveDB();
+    }
+
+    // ==========================================
+    // 3. AUTHENTICATION & RBAC
+    // ==========================================
+    function handleLogin(e) {
+      e.preventDefault();
+      const u = document.getElementById('login-username').value.trim();
+      const p = document.getElementById('login-password').value;
+      const user = DB.USERS.find(x => x.USERNAME === u && x.PASSWORD_HASH === p && x.STATUS === 'Aktif');
+      if (!user) {
+        showToast('Username atau password salah / akun nonaktif!', 'error');
+        return;
+      }
+      loginSuccess(user);
+    }
+
+    function loginSuccess(user) {
+      currentUser = user;
+      user.LAST_LOGIN = new Date().toLocaleString('id-ID');
+      DB.LOG_LOGIN.unshift({
+        ID: 'LOG-' + Date.now(),
+        USERNAME: user.USERNAME,
+        NAMA: user.NAMA,
+        ROLE: user.ROLE,
+        WAKTU_LOGIN: user.LAST_LOGIN,
+        STATUS_LOGIN: 'Berhasil',
+        KETERANGAN: 'Login Web App'
+      });
+      saveDB();
+
+      document.getElementById('login-view').classList.add('hidden');
+      document.getElementById('app-view').classList.remove('hidden');
+      document.getElementById('user-display-name').textContent = user.NAMA;
+      document.getElementById('user-display-username').textContent = '@' + user.USERNAME;
+      document.getElementById('user-role-badge').textContent = user.ROLE.toUpperCase();
+      document.getElementById('user-avatar').textContent = user.NAMA.charAt(0).toUpperCase();
+
+      currentModule = 'dashboard';
+      applyThemeSettings();
+      renderSidebar();
+      renderModule();
+      showToast(`Selamat datang, ${user.NAMA}!`, 'success');
+    }
+
+    function handleLogout() {
+      currentUser = null;
+      document.getElementById('app-view').classList.add('hidden');
+      document.getElementById('login-view').classList.remove('hidden');
+      document.getElementById('login-form').reset();
+    }
+
+    function openEditProfileModal() {
+      if (!currentUser) return;
+      editingId = currentUser.ID;
+      document.getElementById('form-modal-title').textContent = 'Edit Profil Saya';
+      const container = document.getElementById('form-fields-container');
+      container.innerHTML = `
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 mb-1">ID User</label>
+          <input type="text" id="prof-id" value="${currentUser.ID}" readonly class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm bg-slate-100 cursor-not-allowed" />
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 mb-1">Role</label>
+          <input type="text" value="${currentUser.ROLE.toUpperCase()}" readonly class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm bg-slate-100 cursor-not-allowed" />
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 mb-1">Username</label>
+          <input type="text" id="prof-username" value="${currentUser.USERNAME}" required class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 mb-1">Nama Lengkap</label>
+          <input type="text" id="prof-nama" value="${currentUser.NAMA}" required class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+        </div>
+        <div class="sm:col-span-2">
+          <label class="block text-xs font-semibold text-slate-600 mb-1">Password Baru</label>
+          <input type="text" id="prof-password" value="${currentUser.PASSWORD_HASH}" required class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+        </div>
+      `;
+      const form = document.getElementById('dynamic-form');
+      form.onsubmit = (e) => {
+        e.preventDefault();
+        const u = document.getElementById('prof-username').value.trim();
+        const n = document.getElementById('prof-nama').value.trim();
+        const p = document.getElementById('prof-password').value;
+        const idx = DB.USERS.findIndex(x => x.ID === currentUser.ID);
+        if (idx !== -1) {
+          DB.USERS[idx].USERNAME = u;
+          DB.USERS[idx].NAMA = n;
+          DB.USERS[idx].PASSWORD_HASH = p;
+          currentUser = DB.USERS[idx];
+          saveDB();
+          document.getElementById('user-display-name').textContent = currentUser.NAMA;
+          document.getElementById('user-display-username').textContent = '@' + currentUser.USERNAME;
+          document.getElementById('user-avatar').textContent = currentUser.NAMA.charAt(0).toUpperCase();
+          addAuditLog('UPDATE', 'PROFILE', currentUser.ID, `User ${currentUser.USERNAME} memperbarui profil`);
+          showToast('Profil berhasil diperbarui!');
+        }
+        form.onsubmit = handleFormSubmit;
+        closeFormModal();
+      };
+      document.getElementById('form-modal').classList.remove('hidden');
+      document.getElementById('form-modal').classList.add('flex');
+    }
+
+    function canCRUD(modId) {
+      if (!currentUser) return false;
+      const r = currentUser.ROLE;
+      if (r === 'admin') return true;
+      if (r === 'owner') return false;
+      if (r === 'operasional') return ['kendaraan', 'driver', 'produk', 'do'].includes(modId);
+      if (r === 'finance') return ['customer', 'tujuan', 'invoice', 'pembayaran', 'pengeluaran'].includes(modId);
+      return false;
+    }
+
+    function canDeleteRow(modId, row) {
+      if (!currentUser) return false;
+      const r = currentUser.ROLE;
+      if (r === 'owner') return false;
+      if (modId === 'do') {
+        if (row.STATUS === 'Selesai') return false;
+        return r === 'admin';
+      }
+      if (modId === 'invoice') {
+        if (Number(row.TOTAL_DIBAYAR || 0) > 0 || row.STATUS === 'Sebagian' || row.STATUS === 'Lunas') return false;
+        return r === 'admin' || r === 'finance';
+      }
+      if (modId === 'pengeluaran' && row.ID_DO && r === 'finance') {
+        return false;
+      }
+      return canCRUD(modId);
+    }
+
+    function canEditRow(modId, row) {
+      if (!currentUser) return false;
+      const r = currentUser.ROLE;
+      if (r === 'owner') return false;
+      if (modId === 'do' && row.STATUS === 'Selesai') return false;
+      if (modId === 'invoice') return false;
+      return canCRUD(modId);
+    }
+
+    // ==========================================
+    // 4. NAVIGATION & SIDEBAR
+    // ==========================================
+    const MENU_ITEMS = [
+      { id: 'dashboard', label: 'Dashboard', icon: 'fa-chart-pie', group: 'Utama' },
+      { id: 'do', label: 'Delivery Order (DO)', icon: 'fa-truck-ramp-box', group: 'Operasional' },
+      { id: 'kendaraan', label: 'Master Armada', icon: 'fa-truck', group: 'Operasional' },
+      { id: 'driver', label: 'Master Driver', icon: 'fa-id-card', group: 'Operasional' },
+      { id: 'produk', label: 'Master Produk', icon: 'fa-droplet', group: 'Operasional' },
+      { id: 'customer', label: 'Master Customer', icon: 'fa-building', group: 'Finance' },
+      { id: 'tujuan', label: 'Master Tujuan', icon: 'fa-map-location-dot', group: 'Finance' },
+      { id: 'invoice', label: 'Invoice', icon: 'fa-file-invoice-dollar', group: 'Finance' },
+      { id: 'pembayaran', label: 'Pembayaran', icon: 'fa-money-bill-wave', group: 'Finance' },
+      { id: 'pengeluaran', label: 'Pengeluaran', icon: 'fa-receipt', group: 'Finance' },
+      { id: 'labarugi', label: 'Laporan Laba Rugi', icon: 'fa-chart-line', group: 'Finance' },
+      { id: 'users', label: 'Manajemen User', icon: 'fa-users-gear', group: 'Sistem', adminOnly: true },
+      { id: 'audit', label: 'Log Aktivitas', icon: 'fa-clock-rotate-left', group: 'Sistem', adminOnly: true },
+      { id: 'settings', label: 'Pengaturan Tema & Role', icon: 'fa-sliders', group: 'Sistem', superAdminOnly: true }
+    ];
+
+    function toggleSidebar() {
+      const sb = document.getElementById('sidebar');
+      const ov = document.getElementById('sidebar-overlay');
+      sb.classList.toggle('-translate-x-full');
+      ov.classList.toggle('hidden');
+    }
+
+    function renderSidebar() {
+      const nav = document.getElementById('sidebar-nav');
+      const roleMenus = (DB.SETTINGS && DB.SETTINGS.ROLE_MENUS) ? DB.SETTINGS.ROLE_MENUS : DEFAULT_DB.SETTINGS.ROLE_MENUS;
+      const allowedForRole = currentUser.ROLE === 'admin' ? null : (roleMenus[currentUser.ROLE] || null);
+
+      let html = '';
+      let lastGroup = '';
+      MENU_ITEMS.forEach(item => {
+        if (item.superAdminOnly && currentUser.ROLE !== 'admin') return;
+        if (item.adminOnly && currentUser.ROLE !== 'admin' && currentUser.ROLE !== 'owner') return;
+        if (allowedForRole && !allowedForRole.includes(item.id)) return;
+
+        if (item.group !== lastGroup) {
+          html += `<div class="px-3 pt-4 pb-1 text-[10px] font-bold uppercase tracking-wider text-slate-500">${item.group}</div>`;
+          lastGroup = item.group;
+        }
+        const active = currentModule === item.id;
+        html += `
+          <button onclick="switchModule('${item.id}')" class="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-xs font-semibold transition ${active ? 'bg-indigo-600 text-white shadow-md shadow-indigo-900/30' : 'text-slate-300 hover:bg-slate-800 hover:text-white'}">
+            <i class="fa-solid ${item.icon} w-4 text-center"></i>
+            <span>${item.label}</span>
+          </button>
+        `;
+      });
+      nav.innerHTML = html;
+    }
+
+    function switchModule(modId) {
+      currentModule = modId;
+      resetFilters(false);
+      renderSidebar();
+      renderModule();
+      if (window.innerWidth < 768) {
+        document.getElementById('sidebar').classList.add('-translate-x-full');
+        document.getElementById('sidebar-overlay').classList.add('hidden');
+      }
+    }
+
+    function resetFilters(rerender = true) {
+      filters = { search: '', month: '', year: '', customer: '', tujuan: '', status: '' };
+      if (rerender) renderModule();
+    }
+
+    function updateFilter(key, val) {
+      filters[key] = val;
+      renderModule();
+    }
+
+    // ==========================================
+    // 5. MODULE CONFIGURATIONS
+    // ==========================================
+    const MODULE_CONFIG = {
+      customer: {
+        title: 'Master Customer', subtitle: 'Kelola data pelanggan', tableKey: 'MASTER_CUSTOMER', idKey: 'ID_CUSTOMER',
+        columns: [
+          { key: 'ID_CUSTOMER', label: 'ID' },
+          { key: 'NAMA_CUSTOMER', label: 'Nama Customer', format: (v, r) => `<button type="button" onclick="openHistoryModal('customer', '${r.ID_CUSTOMER}')" class="text-indigo-600 hover:text-indigo-800 hover:underline font-bold text-left">${v}</button>` },
+          { key: 'NO_HP', label: 'No. HP' },
+          { key: 'EMAIL', label: 'Email' },
+          { key: 'STATUS', label: 'Status', type: 'badge' }
+        ],
+        fields: [
+          { key: 'ID_CUSTOMER', label: 'ID Customer', type: 'text', required: true, autoPrefix: 'CUST-' },
+          { key: 'NAMA_CUSTOMER', label: 'Nama Customer', type: 'text', required: true },
+          { key: 'ALAMAT', label: 'Alamat', type: 'text', required: true, full: true },
+          { key: 'NO_HP', label: 'No. HP Kantor', type: 'text' },
+          { key: 'EMAIL', label: 'Email', type: 'email' },
+          { key: 'NPWP', label: 'NPWP', type: 'text' },
+          { key: 'STATUS', label: 'Status', type: 'select', options: ['Aktif', 'Nonaktif'], required: true }
+        ]
+      },
+      produk: {
+        title: 'Master Produk', subtitle: 'Daftar produk BBM & energi', tableKey: 'MASTER_PRODUK', idKey: 'ID_PRODUK',
+        columns: [
+          { key: 'ID_PRODUK', label: 'ID' },
+          { key: 'NAMA_PRODUK', label: 'Nama Produk' },
+          { key: 'SATUAN', label: 'Satuan' },
+          { key: 'DESKRIPSI', label: 'Deskripsi' },
+          { key: 'STATUS', label: 'Status', type: 'badge' }
+        ],
+        fields: [
+          { key: 'ID_PRODUK', label: 'ID Produk', type: 'text', required: true, autoPrefix: 'PRD-' },
+          { key: 'NAMA_PRODUK', label: 'Nama Produk', type: 'text', required: true },
+          { key: 'SATUAN', label: 'Satuan', type: 'select', options: ['Liter', 'KL', 'Drum', 'Pail', 'Kg', 'Unit'], required: true },
+          { key: 'STATUS', label: 'Status', type: 'select', options: ['Aktif', 'Nonaktif'], required: true },
+          { key: 'DESKRIPSI', label: 'Deskripsi', type: 'text', full: true }
+        ]
+      },
+      tujuan: {
+        title: 'Master Tujuan', subtitle: 'Rute pengiriman & ongkos angkut per liter', tableKey: 'MASTER_TUJUAN', idKey: 'ID_TUJUAN',
+        hasCustomerFilter: true,
+        columns: [
+          { key: 'ID_TUJUAN', label: 'ID' },
+          { key: 'ID_CUSTOMER', label: 'Customer', format: v => getCustomerName(v) },
+          { key: 'NAMA_TUJUAN', label: 'Nama Tujuan', format: (v, r) => `<button type="button" onclick="openHistoryModal('tujuan', '${r.ID_TUJUAN}')" class="text-indigo-600 hover:text-indigo-800 hover:underline font-bold text-left">${v}</button>` },
+          { key: 'KOTA', label: 'Kota' },
+          { key: 'ONGKOS_ANGKUT', label: 'Ongkos / Liter', format: v => formatRupiah(v) },
+          { key: 'STATUS', label: 'Status', type: 'badge' }
+        ],
+        fields: [
+          { key: 'ID_TUJUAN', label: 'ID Tujuan', type: 'text', required: true, autoPrefix: 'TUJ-' },
+          { key: 'ID_CUSTOMER', label: 'Customer', type: 'select_customer', required: true },
+          { key: 'NAMA_TUJUAN', label: 'Nama Tujuan', type: 'text', required: true },
+          { key: 'ALAMAT_TUJUAN', label: 'Alamat Tujuan', type: 'text', required: true },
+          { key: 'KOTA', label: 'Kota', type: 'text', required: true },
+          { key: 'PROVINSI', label: 'Provinsi', type: 'text', required: true },
+          { key: 'JARAK_KM', label: 'Jarak (KM)', type: 'number', required: false },
+          { key: 'ONGKOS_ANGKUT', label: 'Ongkos Angkut (Rp / Liter)', type: 'number', required: true },
+          { key: 'SATUAN_ONGKOS', label: 'Satuan Ongkos', type: 'select', options: ['Per Liter'], required: true },
+          { key: 'STATUS', label: 'Status', type: 'select', options: ['Aktif', 'Nonaktif'], required: true }
+        ]
+      },
+      kendaraan: {
+        title: 'Master Armada', subtitle: 'Data kendaraan tangki & masa berlaku dokumen', tableKey: 'MASTER_KENDARAAN', idKey: 'NO_POLISI',
+        columns: [
+          { key: 'NO_POLISI', label: 'No. Polisi', format: (v, r) => `<button type="button" onclick="openHistoryModal('kendaraan', '${r.NO_POLISI}')" class="text-indigo-600 hover:text-indigo-800 hover:underline font-bold text-left">${v}</button>` },
+          { key: 'JENIS_KENDARAAN', label: 'Jenis' },
+          { key: 'MERK', label: 'Merk / Tipe', format: (v, r) => `${r.MERK} ${r.TIPE}` },
+          { key: 'KAPASITAS', label: 'Kapasitas', format: v => formatNumber(v) + ' L' },
+          { key: 'MASA_BERLAKU_KEUR', label: 'KEUR' },
+          { key: 'STATUS', label: 'Status', type: 'badge' }
+        ],
+        fields: [
+          { key: 'NO_POLISI', label: 'No. Polisi', type: 'text', required: true },
+          { key: 'JENIS_KENDARAAN', label: 'Jenis Kendaraan', type: 'select', options: ['Tangki BBM', 'Truk Box', 'Pick Up', 'Tronton', 'Trailer', 'Lainnya'], required: true },
+          { key: 'MERK', label: 'Merk', type: 'text', required: true },
+          { key: 'TIPE', label: 'Tipe', type: 'text', required: true },
+          { key: 'KAPASITAS', label: 'Kapasitas Mobil (Liter)', type: 'number', required: true },
+          { key: 'LUAS_TANGKI', label: 'Kapasitas Tangki (Liter)', type: 'number', required: true },
+          { key: 'TAHUN_KENDARAAN', label: 'Tahun', type: 'number', required: true },
+          { key: 'STATUS', label: 'Status', type: 'select', options: ['Aktif', 'Maintenance', 'Nonaktif'], required: true },
+          { key: 'MASA_BERLAKU_KIM', label: 'Masa Berlaku KIM', type: 'date' },
+          { key: 'MASA_BERLAKU_STNK', label: 'Masa Berlaku STNK', type: 'date' },
+          { key: 'MASA_BERLAKU_KEUR', label: 'Masa Berlaku KEUR', type: 'date' },
+          { key: 'MASA_BERLAKU_TERA', label: 'Masa Berlaku TERA', type: 'date' },
+          { key: 'MASA_BERLAKU_KPS', label: 'Masa Berlaku KPS', type: 'date' },
+          { key: 'MASA_BERLAKU_SAFETY_ULANG', label: 'Masa Berlaku Safety Ulang', type: 'date' }
+        ]
+      },
+      driver: {
+        title: 'Master Driver', subtitle: 'Data pengemudi & masa berlaku lisensi', tableKey: 'MASTER_DRIVER', idKey: 'ID_DRIVER',
+        columns: [
+          { key: 'ID_DRIVER', label: 'ID' },
+          { key: 'NAMA_DRIVER', label: 'Nama Driver', format: (v, r) => `<button type="button" onclick="openHistoryModal('driver', '${r.ID_DRIVER}')" class="text-indigo-600 hover:text-indigo-800 hover:underline font-bold text-left">${v}</button>` },
+          { key: 'NO_HP', label: 'No. HP' },
+          { key: 'JENIS_SIM', label: 'SIM' },
+          { key: 'MASA_BERLAKU_HSSE', label: 'HSSE' },
+          { key: 'STATUS', label: 'Status', type: 'badge' }
+        ],
+        fields: [
+          { key: 'ID_DRIVER', label: 'ID Driver', type: 'text', required: true, autoPrefix: 'DRV-' },
+          { key: 'NAMA_DRIVER', label: 'Nama Driver', type: 'text', required: true },
+          { key: 'NIK', label: 'NIK', type: 'text', required: true },
+          { key: 'NO_HP', label: 'No. HP', type: 'text', required: true },
+          { key: 'ALAMAT', label: 'Alamat', type: 'text', full: true },
+          { key: 'NO_SIM', label: 'No. SIM', type: 'text', required: true },
+          { key: 'JENIS_SIM', label: 'Jenis SIM', type: 'select', options: ['A', 'B1', 'B1 Umum', 'B2', 'B2 Umum', 'C'], required: true },
+          { key: 'MASA_BERLAKU_SIM', label: 'Masa Berlaku SIM', type: 'date' },
+          { key: 'MASA_BERLAKU_HSSE', label: 'Masa Berlaku HSSE', type: 'date' },
+          { key: 'MASA_BERLAKU_ID_CARD', label: 'Masa Berlaku ID Card', type: 'date' },
+          { key: 'STATUS', label: 'Status', type: 'select', options: ['Aktif', 'Cuti', 'Nonaktif'], required: true }
+        ]
+      },
+      do: {
+        title: 'Delivery Order (DO)', subtitle: 'Pencatatan pengiriman & uang jalan otomatis', tableKey: 'DO', idKey: 'ID_DO',
+        dateKey: 'TANGGAL_DO', hasCustomerFilter: true, hasTujuanFilter: true,
+        statusOptions: ['Draft', 'Dalam Perjalanan', 'Selesai', 'Dibatalkan'],
+        columns: [
+          { key: 'NO_DO', label: 'No. DO' },
+          { key: 'TANGGAL_DO', label: 'Tanggal' },
+          { key: 'ID_CUSTOMER', label: 'Customer', format: v => getCustomerName(v) },
+          { key: 'ID_TUJUAN', label: 'Tujuan', format: v => getTujuanName(v) },
+          { key: 'KAPASITAS_MOBIL', label: 'Kap. Mobil', format: v => formatNumber(v) + ' L' },
+          { key: 'JUMLAH_AKTUAL', label: 'Aktual', format: v => formatNumber(v) + ' L' },
+          { key: 'BIAYA_OPERASIONAL', label: 'Uang Jalan', format: v => formatRupiah(v) },
+          { key: 'STATUS', label: 'Status', type: 'badge' }
+        ],
+        fields: [
+          { key: 'ID_DO', label: 'ID DO', type: 'text', required: true, autoPrefix: 'DO-' },
+          { key: 'NO_DO', label: 'Nomor DO', type: 'text', required: true },
+          { key: 'TANGGAL_DO', label: 'Tanggal DO', type: 'date', required: true },
+          { key: 'ID_CUSTOMER', label: 'Customer', type: 'select_customer', required: true },
+          { key: 'ID_TUJUAN', label: 'Tujuan Pengiriman', type: 'select_tujuan_by_customer', required: true },
+          { key: 'ID_PRODUK', label: 'Produk', type: 'select_produk', required: true },
+          { key: 'ID_KENDARAAN', label: 'Armada / Kendaraan', type: 'select_kendaraan', required: true },
+          { key: 'ID_DRIVER', label: 'Driver', type: 'select_driver', required: true },
+          { key: 'KAPASITAS_MOBIL', label: 'Kapasitas Mobil (Liter)', type: 'number', readonly: true },
+          { key: 'KAPASITAS_TANGKI', label: 'Kapasitas Tangki (Liter)', type: 'number', readonly: true },
+          { key: 'JUMLAH_AKTUAL', label: 'Jumlah Aktual Pengisian (Liter)', type: 'number', step: 'any', required: true },
+          { key: 'SATUAN', label: 'Satuan', type: 'select', options: ['Liter', 'KL', 'Drum', 'Kg'], required: true },
+          { key: 'BIAYA_OPERASIONAL', label: 'Biaya Operasional / Uang Jalan (Rp)', type: 'number', required: true },
+          { key: 'STATUS', label: 'Status DO', type: 'select', options: ['Draft', 'Dalam Perjalanan', 'Selesai', 'Dibatalkan'], required: true },
+          { key: 'KETERANGAN', label: 'Keterangan', type: 'text', full: true }
+        ]
+      },
+      pengeluaran: {
+        title: 'Pengeluaran Operasional & Umum', subtitle: 'Catat pengeluaran DO maupun biaya umum (ATK, Dokumen, dll)', tableKey: 'PENGELUARAN', idKey: 'ID_BIAYA',
+        dateKey: 'TANGGAL_BIAYA',
+        columns: [
+          { key: 'ID_BIAYA', label: 'ID' },
+          { key: 'TANGGAL_BIAYA', label: 'Tanggal' },
+          { key: 'KATEGORI', label: 'Kategori' },
+          { key: 'ID_DO', label: 'Ref. DO', format: v => v || 'Umum / Manual' },
+          { key: 'DESKRIPSI', label: 'Deskripsi' },
+          { key: 'JUMLAH', label: 'Nominal', format: v => formatRupiah(v) }
+        ],
+        fields: [
+          { key: 'ID_BIAYA', label: 'ID Pengeluaran', type: 'text', required: true, autoPrefix: 'EXP-' },
+          { key: 'TANGGAL_BIAYA', label: 'Tanggal', type: 'date', required: true },
+          { key: 'KATEGORI', label: 'Kategori Pengeluaran', type: 'select', options: ['Uang Jalan', 'Pengurusan Dokumen', 'Pembelian ATK', 'Pembelian BBM', 'Fee', 'Gaji Karyawan', 'Lainnya'], required: true },
+          { key: 'ID_DO', label: 'Referensi DO (Opsional)', type: 'select_do_optional' },
+          { key: 'JUMLAH', label: 'Nominal (Rp)', type: 'number', required: true },
+          { key: 'DESKRIPSI', label: 'Deskripsi / Keterangan', type: 'text', required: true, full: true }
+        ]
+      },
+      invoice: {
+        title: 'Invoice & Penagihan', subtitle: 'Buat tagihan dari DO, item manual, atau keduanya dengan multi-pajak', tableKey: 'INVOICE', idKey: 'ID_INVOICE',
+        dateKey: 'TANGGAL_INVOICE', hasCustomerFilter: true,
+        statusOptions: ['Belum Bayar', 'Sebagian', 'Lunas'],
+        columns: [
+          { key: 'NO_INVOICE', label: 'No. Invoice' },
+          { key: 'TANGGAL_INVOICE', label: 'Tanggal' },
+          { key: 'TANGGAL_JATUH_TEMPO', label: 'Jatuh Tempo', format: v => v || 'Tanpa Jatuh Tempo' },
+          { key: 'ID_CUSTOMER', label: 'Customer', format: v => getCustomerName(v) },
+          { key: 'TOTAL_INVOICE', label: 'Total Tagihan', format: v => formatRupiah(v) },
+          { key: 'TOTAL_DIBAYAR', label: 'Dibayar', format: v => formatRupiah(v) },
+          { key: 'SISA_TAGIHAN', label: 'Sisa', format: v => formatRupiah(v) },
+          { key: 'STATUS', label: 'Status', type: 'badge' }
+        ],
+        fields: []
+      },
+      pembayaran: {
+        title: 'Pembayaran Invoice', subtitle: 'Pencatatan pelunasan tagihan customer', tableKey: 'PEMBAYARAN', idKey: 'ID_PEMBAYARAN',
+        dateKey: 'TANGGAL_BAYAR',
+        columns: [
+          { key: 'ID_PEMBAYARAN', label: 'ID' },
+          { key: 'TANGGAL_BAYAR', label: 'Tanggal' },
+          { key: 'ID_INVOICE', label: 'No. Invoice', format: v => getInvoiceNo(v) },
+          { key: 'JUMLAH_BAYAR', label: 'Jumlah Bayar', format: v => formatRupiah(v) },
+          { key: 'METODE_BAYAR', label: 'Metode' },
+          { key: 'NO_REFERENSI', label: 'No. Referensi' }
+        ],
+        fields: [
+          { key: 'ID_PEMBAYARAN', label: 'ID Pembayaran', type: 'text', required: true, autoPrefix: 'PAY-' },
+          { key: 'ID_INVOICE', label: 'Pilih Invoice', type: 'select_invoice', required: true },
+          { key: 'TANGGAL_BAYAR', label: 'Tanggal Bayar', type: 'date', required: true },
+          { key: 'JUMLAH_BAYAR', label: 'Jumlah Bayar (Rp)', type: 'number', required: true },
+          { key: 'METODE_BAYAR', label: 'Metode Bayar', type: 'select', options: ['Transfer Bank', 'Tunai', 'Giro / Cek'], required: true },
+          { key: 'NO_REFERENSI', label: 'No. Referensi / Bukti', type: 'text' },
+          { key: 'KETERANGAN', label: 'Keterangan', type: 'text', full: true }
+        ]
+      },
+      users: {
+        title: 'Manajemen User', subtitle: 'Kelola akun & hak akses pengguna', tableKey: 'USERS', idKey: 'ID',
+        columns: [
+          { key: 'ID', label: 'ID' },
+          { key: 'USERNAME', label: 'Username' },
+          { key: 'NAMA', label: 'Nama Lengkap' },
+          { key: 'ROLE', label: 'Role', type: 'badge' },
+          { key: 'STATUS', label: 'Status', type: 'badge' }
+        ],
+        fields: [
+          { key: 'ID', label: 'ID User', type: 'text', required: true, autoPrefix: 'USR-' },
+          { key: 'USERNAME', label: 'Username', type: 'text', required: true },
+          { key: 'PASSWORD_HASH', label: 'Password', type: 'text', required: true },
+          { key: 'NAMA', label: 'Nama Lengkap', type: 'text', required: true },
+          { key: 'ROLE', label: 'Role', type: 'select', options: ['admin', 'operasional', 'finance', 'owner'], required: true },
+          { key: 'STATUS', label: 'Status', type: 'select', options: ['Aktif', 'Nonaktif'], required: true }
+        ]
+      }
+    };
+
+    // ==========================================
+    // 6. RENDERING MODULES
+    // ==========================================
+    function renderModule() {
+      const main = document.getElementById('main-content');
+      if (currentModule === 'dashboard') {
+        document.getElementById('page-title').textContent = 'Dashboard';
+        document.getElementById('page-subtitle').textContent = 'Ringkasan operasional, keuangan & peringatan dokumen';
+        renderDashboard(main);
+        return;
+      }
+      if (currentModule === 'labarugi') {
+        document.getElementById('page-title').textContent = 'Laporan Laba Rugi';
+        document.getElementById('page-subtitle').textContent = 'Analisis pendapatan angkutan, item lainnya, HPP, laba kotor & laba bersih';
+        renderLabaRugi(main);
+        return;
+      }
+      if (currentModule === 'audit') {
+        document.getElementById('page-title').textContent = 'Log Aktivitas & Login';
+        document.getElementById('page-subtitle').textContent = 'Riwayat login dan perubahan data sistem';
+        renderAuditModule(main);
+        return;
+      }
+      if (currentModule === 'settings') {
+        document.getElementById('page-title').textContent = 'Pengaturan Tema & Role';
+        document.getElementById('page-subtitle').textContent = 'Kustomisasi nama, ikon, warna tema, dan hak akses menu per role';
+        renderSettingsModule(main);
+        return;
+      }
+      const cfg = MODULE_CONFIG[currentModule];
+      if (!cfg) {
+        main.innerHTML = `<div class="p-8 text-center text-slate-500">Modul belum disiapkan.</div>`;
+        return;
+      }
+      document.getElementById('page-title').textContent = cfg.title;
+      document.getElementById('page-subtitle').textContent = cfg.subtitle;
+      renderTableModule(main, cfg);
+    }
+
+    function renderSettingsModule(container) {
+      if (currentUser.ROLE !== 'admin') {
+        container.innerHTML = `<div class="p-8 text-center text-rose-600 font-semibold">Hanya Admin yang dapat mengakses pengaturan ini.</div>`;
+        return;
+      }
+      const s = DB.SETTINGS || DEFAULT_DB.SETTINGS;
+      const icons = ['fa-truck-fast', 'fa-gas-pump', 'fa-oil-can', 'fa-ship', 'fa-warehouse', 'fa-building', 'fa-bolt', 'fa-shield-halved'];
+      const themes = [
+        { id: 'indigo', label: 'Indigo (Default)', bg: 'bg-indigo-600' },
+        { id: 'emerald', label: 'Emerald (Hijau)', bg: 'bg-emerald-600' },
+        { id: 'blue', label: 'Blue (Biru)', bg: 'bg-blue-600' },
+        { id: 'rose', label: 'Rose (Merah)', bg: 'bg-rose-600' },
+        { id: 'amber', label: 'Amber (Kuning)', bg: 'bg-amber-600' },
+        { id: 'slate', label: 'Slate (Gelap)', bg: 'bg-slate-700' }
+      ];
+      const roles = [
+        { id: 'operasional', label: 'Role Operasional' },
+        { id: 'finance', label: 'Role Finance' },
+        { id: 'owner', label: 'Role Owner' }
+      ];
+      const configurableMenus = MENU_ITEMS.filter(m => !m.superAdminOnly);
+
+      container.innerHTML = `
+        <form onsubmit="saveThemeSettings(event)" class="space-y-6 max-w-4xl">
+          <div class="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm space-y-4">
+            <h3 class="text-sm font-bold text-slate-900 border-b border-slate-100 pb-2">1. Identitas & Tampilan Aplikasi</h3>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div>
+                <label class="block text-xs font-semibold text-slate-600 mb-1">Nama Aplikasi</label>
+                <input type="text" id="set-app-name" value="${s.APP_NAME || 'NRE SYSTEM'}" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm" />
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-slate-600 mb-1">Subjudul Aplikasi</label>
+                <input type="text" id="set-app-subtitle" value="${s.APP_SUBTITLE || 'Operasional, Logistik & Keuangan'}" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm" />
+              </div>
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-600 mb-2">Logo Perusahaan (Unggah dari Perangkat)</label>
+              <div class="flex flex-wrap items-center gap-4">
+                <div id="set-logo-preview" class="w-14 h-14 rounded-xl border border-slate-200 bg-slate-50 flex items-center justify-center overflow-hidden shrink-0">
+                  ${s.APP_LOGO
+                    ? `<img src="${s.APP_LOGO}" alt="Logo" class="w-full h-full object-contain bg-white p-0.5" />`
+                    : `<i class="fa-solid ${s.APP_ICON || 'fa-truck-fast'} text-xl text-slate-400"></i>`
+                  }
+                </div>
+                <div class="flex flex-wrap items-center gap-2">
+                  <label class="cursor-pointer px-3 py-2 rounded-xl border border-slate-200 hover:bg-slate-50 text-xs font-semibold text-slate-700 transition inline-flex items-center gap-1.5">
+                    <i class="fa-solid fa-upload text-indigo-600"></i> Pilih Gambar
+                    <input type="file" accept="image/*" onchange="handleLogoUpload(event)" class="hidden" />
+                  </label>
+                  <button type="button" onclick="clearUploadedLogo()" class="px-3 py-2 rounded-xl border border-rose-200 text-rose-600 hover:bg-rose-50 text-xs font-semibold transition">
+                    Hapus Logo
+                  </button>
+                </div>
+              </div>
+              <input type="hidden" id="set-app-logo" value="${s.APP_LOGO || ''}" />
+              <p class="text-[11px] text-slate-400 mt-1">Jika logo diunggah, logo akan menggantikan ikon default pada halaman login & sidebar.</p>
+            </div>
+
+            <div>
+              <label class="block text-xs font-semibold text-slate-600 mb-2">Pilih Ikon Default (Jika Tanpa Logo)</label>
+              <div class="flex flex-wrap gap-2">
+                ${icons.map(ic => `
+                  <label class="cursor-pointer">
+                    <input type="radio" name="set-app-icon" value="${ic}" ${s.APP_ICON === ic ? 'checked' : ''} class="peer hidden" />
+                    <div class="w-11 h-11 rounded-xl border border-slate-200 flex items-center justify-center text-slate-600 peer-checked:bg-indigo-600 peer-checked:text-white peer-checked:border-indigo-600 transition">
+                      <i class="fa-solid ${ic} text-lg"></i>
+                    </div>
+                  </label>
+                `).join('')}
+              </div>
+            </div>
+
+            <div>
+              <label class="block text-xs font-semibold text-slate-600 mb-2">Pilih Warna Tema</label>
+              <div class="flex flex-wrap gap-2">
+                ${themes.map(t => `
+                  <label class="cursor-pointer">
+                    <input type="radio" name="set-theme-color" value="${t.id}" ${s.THEME_COLOR === t.id ? 'checked' : ''} class="peer hidden" />
+                    <div class="px-3 py-2 rounded-xl border border-slate-200 flex items-center gap-2 text-xs font-semibold text-slate-700 peer-checked:border-slate-900 peer-checked:bg-slate-100 transition">
+                      <span class="w-4 h-4 rounded-full ${t.bg}"></span>
+                      <span>${t.label}</span>
+                    </div>
+                  </label>
+                `).join('')}
+              </div>
+            </div>
+          </div>
+
+          <div class="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm space-y-4">
+            <h3 class="text-sm font-bold text-slate-900 border-b border-slate-100 pb-2">2. Pengaturan Menu per Role</h3>
+            <p class="text-xs text-slate-500">Centang menu yang diizinkan tampil untuk masing-masing role. (Role Admin selalu memiliki akses penuh).</p>
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+              ${roles.map(r => {
+                const activeList = (s.ROLE_MENUS && s.ROLE_MENUS[r.id]) ? s.ROLE_MENUS[r.id] : [];
+                return `
+                  <div class="p-4 rounded-xl bg-slate-50 border border-slate-200">
+                    <h4 class="text-xs font-bold text-slate-800 uppercase mb-3">${r.label}</h4>
+                    <div class="space-y-2">
+                      ${configurableMenus.map(m => `
+                        <label class="flex items-center gap-2 text-xs text-slate-700 cursor-pointer">
+                          <input type="checkbox" class="role-menu-cb rounded" data-role="${r.id}" value="${m.id}" ${activeList.includes(m.id) ? 'checked' : ''} />
+                          <span>${m.label}</span>
+                        </label>
+                      `).join('')}
+                    </div>
+                  </div>
+                `;
+              }).join('')}
+            </div>
+          </div>
+
+          <div class="flex justify-end gap-3">
+            <button type="button" onclick="saveThemeSettings(event)" class="px-6 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold shadow-sm transition">
+              <i class="fa-solid fa-floppy-disk mr-1.5"></i> Simpan Pengaturan
+            </button>
+          </div>
+        </form>
+      `;
+    }
+
+    function handleLogoUpload(e) {
+      const file = e.target.files && e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = function(evt) {
+        const img = new Image();
+        img.onload = function() {
+          const canvas = document.createElement('canvas');
+          const maxSize = 200;
+          let w = img.width;
+          let h = img.height;
+          if (w > h && w > maxSize) { h = Math.round(h * maxSize / w); w = maxSize; }
+          else if (h > maxSize) { w = Math.round(w * maxSize / h); h = maxSize; }
+          canvas.width = w;
+          canvas.height = h;
+          const ctx = canvas.getContext('2d');
+          ctx.drawImage(img, 0, 0, w, h);
+          const dataUrl = canvas.toDataURL('image/png', 0.85);
+          const hiddenInput = document.getElementById('set-app-logo');
+          const preview = document.getElementById('set-logo-preview');
+          if (hiddenInput) hiddenInput.value = dataUrl;
+          if (preview) preview.innerHTML = `<img src="${dataUrl}" alt="Logo" class="w-full h-full object-contain bg-white p-0.5" />`;
+          showToast('Logo siap disimpan! Klik Simpan Pengaturan.', 'info');
+        };
+        img.src = evt.target.result;
+      };
+      reader.readAsDataURL(file);
+    }
+
+    function clearUploadedLogo() {
+      const hiddenInput = document.getElementById('set-app-logo');
+      const preview = document.getElementById('set-logo-preview');
+      const iconEl = document.querySelector('input[name="set-app-icon"]:checked');
+      const iconCls = iconEl ? iconEl.value : 'fa-truck-fast';
+      if (hiddenInput) hiddenInput.value = '';
+      if (preview) preview.innerHTML = `<i class="fa-solid ${iconCls} text-xl text-slate-400"></i>`;
+      showToast('Logo dihapus. Klik Simpan Pengaturan untuk menerapkan.', 'info');
+    }
+
+    function saveThemeSettings(e) {
+      if (e) e.preventDefault();
+      const appNameEl = document.getElementById('set-app-name');
+      const appSubEl = document.getElementById('set-app-subtitle');
+      const appLogoEl = document.getElementById('set-app-logo');
+      const appName = appNameEl ? appNameEl.value.trim() : 'NRE SYSTEM';
+      const appSub = appSubEl ? appSubEl.value.trim() : 'Operasional, Logistik & Keuangan';
+      const appLogo = appLogoEl ? appLogoEl.value : '';
+      const iconEl = document.querySelector('input[name="set-app-icon"]:checked');
+      const themeEl = document.querySelector('input[name="set-theme-color"]:checked');
+
+      const roleMenus = { operasional: [], finance: [], owner: [] };
+      document.querySelectorAll('.role-menu-cb:checked').forEach(cb => {
+        const r = cb.dataset.role;
+        if (roleMenus[r]) roleMenus[r].push(cb.value);
+      });
+
+      DB.SETTINGS = {
+        APP_NAME: appName || 'NRE SYSTEM',
+        APP_SUBTITLE: appSub || 'Operasional, Logistik & Keuangan',
+        APP_ICON: iconEl ? iconEl.value : 'fa-truck-fast',
+        APP_LOGO: appLogo,
+        THEME_COLOR: themeEl ? themeEl.value : 'indigo',
+        ROLE_MENUS: roleMenus
+      };
+      saveDB();
+      applyThemeSettings();
+      renderSidebar();
+      addAuditLog('UPDATE', 'SETTINGS', 'THEME_ROLE', 'Admin memperbarui tema, logo & hak akses menu role');
+      showToast('Pengaturan tema & role berhasil disimpan!');
+    }
+
+    // ==========================================
+    // 7. DASHBOARD, LABA RUGI, AUDIT & TABLE RENDERERS
+    // ==========================================
+    function updateDashPivot(val) {
+      dashPivotBy = val;
+      renderModule();
+    }
+
+    function renderDashboard(container) {
+      const years = [...new Set([
+        ...(DB.DO || []).map(x => String(x.TANGGAL_DO || '').slice(0, 4)),
+        ...(DB.INVOICE || []).map(x => String(x.TANGGAL_INVOICE || '').slice(0, 4)),
+        ...(DB.PENGELUARAN || []).map(x => String(x.TANGGAL_BIAYA || '').slice(0, 4))
+      ].filter(Boolean))].sort().reverse();
+
+      const matchDate = (dateStr) => {
+        const d = String(dateStr || '');
+        if (filters.year && !d.startsWith(filters.year)) return false;
+        if (filters.month && d.slice(5, 7) !== filters.month) return false;
+        return true;
+      };
+
+      const filteredDO = (DB.DO || []).filter(d => {
+        if (!matchDate(d.TANGGAL_DO)) return false;
+        if (filters.customer && d.ID_CUSTOMER !== filters.customer) return false;
+        return true;
+      });
+
+      const filteredInv = (DB.INVOICE || []).filter(inv => {
+        if (!matchDate(inv.TANGGAL_INVOICE)) return false;
+        if (filters.customer && inv.ID_CUSTOMER !== filters.customer) return false;
+        return true;
+      });
+
+      const filteredExp = (DB.PENGELUARAN || []).filter(exp => {
+        if (!matchDate(exp.TANGGAL_BIAYA)) return false;
+        if (filters.customer) {
+          if (!exp.ID_DO) return false;
+          const d = (DB.DO || []).find(x => x.ID_DO === exp.ID_DO);
+          if (!d || d.ID_CUSTOMER !== filters.customer) return false;
+        }
+        return true;
+      });
+
+      const totalDO = filteredDO.length;
+      const totalLiterAktual = filteredDO.reduce((s, x) => s + Number(x.JUMLAH_AKTUAL || 0), 0);
+      const totalInvoice = filteredInv.reduce((s, x) => s + Number(x.TOTAL_INVOICE || 0), 0);
+      const totalDibayar = filteredInv.reduce((s, x) => s + Number(x.TOTAL_DIBAYAR || 0), 0);
+      const totalPiutang = filteredInv.reduce((s, x) => s + Number(x.SISA_TAGIHAN || 0), 0);
+      const totalPengeluaran = filteredExp.reduce((s, x) => s + Number(x.JUMLAH || 0), 0);
+      const labaKotor = totalInvoice - totalPengeluaran;
+      const pctLunas = totalInvoice > 0 ? Math.round((totalDibayar / totalInvoice) * 100) : 0;
+
+      const pivotMap = {};
+      const monthNames = ['Januari','Februari','Maret','April','Mei','Juni','Juli','Agustus','September','Oktober','November','Desember'];
+
+      const getGroupKeyLabel = (type, item, isDO) => {
+        if (type === 'customer') {
+          const id = item.ID_CUSTOMER || '-';
+          return { key: id, label: getCustomerName(id) };
+        }
+        if (type === 'tujuan') {
+          const id = item.ID_TUJUAN || '-';
+          return { key: id, label: id === '-' ? 'Tanpa Tujuan / Umum' : getTujuanName(id) };
+        }
+        if (type === 'kendaraan') {
+          const id = isDO ? (item.ID_KENDARAAN || '-') : '-';
+          return { key: id, label: id === '-' ? 'Non-Armada' : id };
+        }
+        if (type === 'driver') {
+          const id = isDO ? (item.ID_DRIVER || '-') : '-';
+          return { key: id, label: id === '-' ? 'Non-Driver' : getDriverName(id) };
+        }
+        const tgl = String(isDO ? item.TANGGAL_DO : item.TANGGAL_INVOICE || '');
+        const ym = tgl.slice(0, 7) || 'Lainnya';
+        let label = ym;
+        if (ym.length === 7) {
+          const mIdx = parseInt(ym.slice(5, 7), 10) - 1;
+          label = `${monthNames[mIdx] || ym.slice(5, 7)} ${ym.slice(0, 4)}`;
+        }
+        return { key: ym, label };
+      };
+
+      const ensurePivotRow = (key, label) => {
+        if (!pivotMap[key]) {
+          pivotMap[key] = { label, countDO: 0, volAktual: 0, uangJalan: 0, countInv: 0, totalInv: 0, dibayar: 0, piutang: 0 };
+        }
+      };
+
+      filteredDO.forEach(d => {
+        const { key, label } = getGroupKeyLabel(dashPivotBy, d, true);
+        ensurePivotRow(key, label);
+        pivotMap[key].countDO += 1;
+        pivotMap[key].volAktual += Number(d.JUMLAH_AKTUAL || 0);
+        pivotMap[key].uangJalan += Number(d.BIAYA_OPERASIONAL || 0);
+      });
+
+      filteredInv.forEach(inv => {
+        const { key, label } = getGroupKeyLabel(dashPivotBy, inv, false);
+        ensurePivotRow(key, label);
+        pivotMap[key].countInv += 1;
+        pivotMap[key].totalInv += Number(inv.TOTAL_INVOICE || 0);
+        pivotMap[key].dibayar += Number(inv.TOTAL_DIBAYAR || 0);
+        pivotMap[key].piutang += Number(inv.SISA_TAGIHAN || 0);
+      });
+
+      const pivotRows = Object.values(pivotMap).sort((a, b) => b.totalInv - a.totalInv || b.countDO - a.countDO);
+      const grandTotal = pivotRows.reduce((acc, r) => ({
+        countDO: acc.countDO + r.countDO,
+        volAktual: acc.volAktual + r.volAktual,
+        uangJalan: acc.uangJalan + r.uangJalan,
+        countInv: acc.countInv + r.countInv,
+        totalInv: acc.totalInv + r.totalInv,
+        dibayar: acc.dibayar + r.dibayar,
+        piutang: acc.piutang + r.piutang
+      }), { countDO: 0, volAktual: 0, uangJalan: 0, countInv: 0, totalInv: 0, dibayar: 0, piutang: 0 });
+
+      const today = new Date();
+      today.setHours(0, 0, 0, 0);
+      const docWarnings = [];
+
+      const checkDoc = (kategori, nama, docLabel, dateStr) => {
+        if (!dateStr) return;
+        const exp = new Date(dateStr);
+        if (isNaN(exp.getTime())) return;
+        exp.setHours(0, 0, 0, 0);
+        const diffDays = Math.ceil((exp - today) / (1000 * 60 * 60 * 24));
+        if (diffDays <= 30) {
+          docWarnings.push({ kategori, nama, docLabel, dateStr, diffDays });
+        }
+      };
+
+      (DB.MASTER_KENDARAAN || []).forEach(k => {
+        checkDoc('Armada', k.NO_POLISI, 'KIM', k.MASA_BERLAKU_KIM);
+        checkDoc('Armada', k.NO_POLISI, 'STNK', k.MASA_BERLAKU_STNK);
+        checkDoc('Armada', k.NO_POLISI, 'KEUR', k.MASA_BERLAKU_KEUR);
+        checkDoc('Armada', k.NO_POLISI, 'TERA', k.MASA_BERLAKU_TERA);
+        checkDoc('Armada', k.NO_POLISI, 'KPS', k.MASA_BERLAKU_KPS);
+        checkDoc('Armada', k.NO_POLISI, 'Safety Ulang', k.MASA_BERLAKU_SAFETY_ULANG);
+      });
+
+      (DB.MASTER_DRIVER || []).forEach(d => {
+        checkDoc('Driver', d.NAMA_DRIVER, 'SIM', d.MASA_BERLAKU_SIM);
+        checkDoc('Driver', d.NAMA_DRIVER, 'HSSE', d.MASA_BERLAKU_HSSE);
+        checkDoc('Driver', d.NAMA_DRIVER, 'ID Card', d.MASA_BERLAKU_ID_CARD);
+      });
+
+      docWarnings.sort((a, b) => a.diffDays - b.diffDays);
+
+      const invWarnings = [];
+      (DB.INVOICE || []).forEach(inv => {
+        if (inv.STATUS === 'Lunas' || !inv.TANGGAL_JATUH_TEMPO) return;
+        const jt = new Date(inv.TANGGAL_JATUH_TEMPO);
+        if (isNaN(jt.getTime())) return;
+        jt.setHours(0, 0, 0, 0);
+        const diffDays = Math.ceil((jt - today) / (1000 * 60 * 60 * 24));
+        if (diffDays <= 2) {
+          invWarnings.push({ inv, diffDays });
+        }
+      });
+      invWarnings.sort((a, b) => a.diffDays - b.diffDays);
+
+      container.innerHTML = `
+        <div class="space-y-6">
+          <!-- Filter Bar Dashboard -->
+          <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm flex flex-wrap items-center justify-between gap-3">
+            <div class="flex items-center gap-2">
+              <div class="w-8 h-8 rounded-xl bg-indigo-50 text-indigo-600 flex items-center justify-center">
+                <i class="fa-solid fa-sliders text-sm"></i>
+              </div>
+              <div>
+                <div class="text-xs font-bold text-slate-800">Filter Analitik Dashboard</div>
+                <div class="text-[11px] text-slate-400">Sesuaikan periode & customer untuk KPI dan Pivot</div>
+              </div>
+            </div>
+            <div class="flex flex-wrap items-center gap-2">
+              <select onchange="updateFilter('month', this.value)" class="px-3 py-2 rounded-xl border border-slate-200 text-xs bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                <option value="">Semua Bulan</option>
+                ${['01','02','03','04','05','06','07','08','09','10','11','12'].map((m, i) => `
+                  <option value="${m}" ${filters.month === m ? 'selected' : ''}>${monthNames[i]}</option>
+                `).join('')}
+              </select>
+              <select onchange="updateFilter('year', this.value)" class="px-3 py-2 rounded-xl border border-slate-200 text-xs bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                <option value="">Semua Tahun</option>
+                ${years.map(y => `<option value="${y}" ${filters.year === y ? 'selected' : ''}>${y}</option>`).join('')}
+              </select>
+              <select onchange="updateFilter('customer', this.value)" class="px-3 py-2 rounded-xl border border-slate-200 text-xs bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                <option value="">Semua Customer</option>
+                ${(DB.MASTER_CUSTOMER || []).map(c => `<option value="${c.ID_CUSTOMER}" ${filters.customer === c.ID_CUSTOMER ? 'selected' : ''}>${c.NAMA_CUSTOMER}</option>`).join('')}
+              </select>
+              <button type="button" onclick="resetFilters()" class="px-3 py-2 rounded-xl border border-slate-200 text-slate-600 hover:bg-slate-50 text-xs font-semibold transition" title="Reset Filter">
+                <i class="fa-solid fa-filter-circle-xmark mr-1"></i> Reset
+              </button>
+            </div>
+          </div>
+
+          <!-- KPI Cards -->
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+            <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm flex items-start justify-between">
+              <div>
+                <div class="text-xs font-semibold text-slate-500 uppercase">Total Delivery Order</div>
+                <div class="text-2xl font-extrabold text-slate-900 mt-1">${totalDO} <span class="text-xs font-medium text-slate-400">DO</span></div>
+                <div class="text-[11px] text-slate-500 mt-1">Volume: <b>${formatNumber(totalLiterAktual)} L</b></div>
+              </div>
+              <div class="w-10 h-10 rounded-xl bg-indigo-50 text-indigo-600 flex items-center justify-center"><i class="fa-solid fa-truck-fast"></i></div>
+            </div>
+            <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm flex items-start justify-between">
+              <div>
+                <div class="text-xs font-semibold text-slate-500 uppercase">Total Tagihan (Invoice)</div>
+                <div class="text-xl font-extrabold text-indigo-600 mt-1">${formatRupiah(totalInvoice)}</div>
+                <div class="text-[11px] text-emerald-600 font-semibold mt-1">Terbayar: ${pctLunas}% (${formatRupiah(totalDibayar)})</div>
+              </div>
+              <div class="w-10 h-10 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center"><i class="fa-solid fa-file-invoice-dollar"></i></div>
+            </div>
+            <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm flex items-start justify-between">
+              <div>
+                <div class="text-xs font-semibold text-slate-500 uppercase">Sisa Piutang</div>
+                <div class="text-xl font-extrabold text-amber-600 mt-1">${formatRupiah(totalPiutang)}</div>
+                <div class="text-[11px] text-slate-500 mt-1">${filteredInv.filter(x => x.STATUS !== 'Lunas').length} Invoice belum lunas</div>
+              </div>
+              <div class="w-10 h-10 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center"><i class="fa-solid fa-hourglass-half"></i></div>
+            </div>
+            <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm flex items-start justify-between">
+              <div>
+                <div class="text-xs font-semibold text-slate-500 uppercase">Pengeluaran & Estimasi</div>
+                <div class="text-xl font-extrabold text-rose-600 mt-1">${formatRupiah(totalPengeluaran)}</div>
+                <div class="text-[11px] ${labaKotor >= 0 ? 'text-emerald-600' : 'text-rose-600'} font-semibold mt-1">Net: ${formatRupiah(labaKotor)}</div>
+              </div>
+              <div class="w-10 h-10 rounded-xl bg-rose-50 text-rose-600 flex items-center justify-center"><i class="fa-solid fa-chart-line"></i></div>
+            </div>
+          </div>
+
+          <!-- Grafik Statistik Analitik -->
+          <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+            <div class="lg:col-span-2 bg-white p-5 rounded-2xl border border-slate-200 shadow-sm">
+              <div class="flex items-center justify-between mb-3">
+                <div>
+                  <h3 class="text-sm font-bold text-slate-900 flex items-center gap-2">
+                    <i class="fa-solid fa-chart-column text-indigo-600"></i>
+                    Grafik Tagihan vs Terbayar (${dashPivotBy.toUpperCase()})
+                  </h3>
+                  <p class="text-[11px] text-slate-500">Perbandingan total tagihan dan pembayaran masuk berdasarkan dimensi pivot</p>
+                </div>
+              </div>
+              <div class="relative h-64 w-full">
+                <canvas id="chart-pivot-bar"></canvas>
+              </div>
+            </div>
+
+            <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm">
+              <div class="mb-3">
+                <h3 class="text-sm font-bold text-slate-900 flex items-center gap-2">
+                  <i class="fa-solid fa-chart-pie text-emerald-600"></i>
+                  Status Pembayaran Invoice
+                </h3>
+                <p class="text-[11px] text-slate-500">Distribusi status invoice terfilter</p>
+              </div>
+              <div class="relative h-64 w-full flex items-center justify-center">
+                <canvas id="chart-status-pie"></canvas>
+              </div>
+            </div>
+          </div>
+
+          <!-- Grafik Delivery Order (DO) -->
+          <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+            <div class="lg:col-span-2 bg-white p-5 rounded-2xl border border-slate-200 shadow-sm">
+              <div class="mb-3">
+                <h3 class="text-sm font-bold text-slate-900 flex items-center gap-2">
+                  <i class="fa-solid fa-truck-fast text-amber-600"></i>
+                  Grafik Volume & Jumlah DO (${dashPivotBy.toUpperCase()})
+                </h3>
+                <p class="text-[11px] text-slate-500">Total volume aktual (Liter) dan jumlah pengiriman DO berdasarkan dimensi pivot</p>
+              </div>
+              <div class="relative h-64 w-full">
+                <canvas id="chart-do-bar"></canvas>
+              </div>
+            </div>
+
+            <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm">
+              <div class="mb-3">
+                <h3 class="text-sm font-bold text-slate-900 flex items-center gap-2">
+                  <i class="fa-solid fa-clipboard-check text-indigo-600"></i>
+                  Status Delivery Order (DO)
+                </h3>
+                <p class="text-[11px] text-slate-500">Distribusi status DO terfilter</p>
+              </div>
+              <div class="relative h-64 w-full flex items-center justify-center">
+                <canvas id="chart-do-pie"></canvas>
+              </div>
+            </div>
+          </div>
+
+          <!-- Pivot Table Section -->
+          <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+            <div class="p-4 sm:p-5 border-b border-slate-100 flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h3 class="text-sm font-bold text-slate-900 flex items-center gap-2">
+                  <i class="fa-solid fa-table-cells text-indigo-600"></i>
+                  Tabel Pivot Ringkasan Operasional & Keuangan
+                </h3>
+                <p class="text-[11px] text-slate-500">Agregasi otomatis berdasarkan dimensi yang dipilih</p>
+              </div>
+              <div class="flex items-center gap-2">
+                <span class="text-xs font-semibold text-slate-600">Kelompokkan (Pivot):</span>
+                <select onchange="updateDashPivot(this.value)" class="px-3 py-1.5 rounded-xl border border-slate-200 text-xs font-semibold bg-slate-50 text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                  <option value="customer" ${dashPivotBy === 'customer' ? 'selected' : ''}>Per Customer</option>
+                  <option value="tujuan" ${dashPivotBy === 'tujuan' ? 'selected' : ''}>Per Tujuan Pengiriman</option>
+                  <option value="kendaraan" ${dashPivotBy === 'kendaraan' ? 'selected' : ''}>Per Armada</option>
+                  <option value="driver" ${dashPivotBy === 'driver' ? 'selected' : ''}>Per Driver</option>
+                  <option value="bulan" ${dashPivotBy === 'bulan' ? 'selected' : ''}>Per Bulan</option>
+                </select>
+              </div>
+            </div>
+            <div class="overflow-x-auto">
+              <table class="w-full text-left text-xs">
+                <thead class="bg-slate-50 text-slate-600 uppercase">
+                  <tr>
+                    <th class="px-4 py-3">Dimensi (${dashPivotBy.toUpperCase()})</th>
+                    <th class="px-4 py-3 text-right">Jml DO</th>
+                    <th class="px-4 py-3 text-right">Volume Aktual</th>
+                    <th class="px-4 py-3 text-right">Uang Jalan</th>
+                    <th class="px-4 py-3 text-right">Jml Inv</th>
+                    <th class="px-4 py-3 text-right">Total Tagihan</th>
+                    <th class="px-4 py-3 text-right">Dibayar</th>
+                    <th class="px-4 py-3 text-right">Sisa Piutang</th>
+                  </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-100">
+                  ${pivotRows.map(r => `
+                    <tr class="hover:bg-slate-50/70">
+                      <td class="px-4 py-3 font-bold text-slate-800">${r.label}</td>
+                      <td class="px-4 py-3 text-right">${formatNumber(r.countDO)}</td>
+                      <td class="px-4 py-3 text-right">${formatNumber(r.volAktual)} L</td>
+                      <td class="px-4 py-3 text-right text-rose-600">${formatRupiah(r.uangJalan)}</td>
+                      <td class="px-4 py-3 text-right">${formatNumber(r.countInv)}</td>
+                      <td class="px-4 py-3 text-right font-semibold text-indigo-600">${formatRupiah(r.totalInv)}</td>
+                      <td class="px-4 py-3 text-right text-emerald-600">${formatRupiah(r.dibayar)}</td>
+                      <td class="px-4 py-3 text-right font-semibold ${r.piutang > 0 ? 'text-amber-600' : 'text-slate-400'}">${formatRupiah(r.piutang)}</td>
+                    </tr>
+                  `).join('') || '<tr><td colspan="8" class="px-4 py-8 text-center text-slate-400">Tidak ada data untuk filter ini.</td></tr>'}
+                </tbody>
+                ${pivotRows.length > 0 ? `
+                  <tfoot class="bg-indigo-50/70 font-extrabold text-slate-900 border-t-2 border-indigo-200">
+                    <tr>
+                      <td class="px-4 py-3 uppercase">Grand Total</td>
+                      <td class="px-4 py-3 text-right">${formatNumber(grandTotal.countDO)}</td>
+                      <td class="px-4 py-3 text-right">${formatNumber(grandTotal.volAktual)} L</td>
+                      <td class="px-4 py-3 text-right text-rose-700">${formatRupiah(grandTotal.uangJalan)}</td>
+                      <td class="px-4 py-3 text-right">${formatNumber(grandTotal.countInv)}</td>
+                      <td class="px-4 py-3 text-right text-indigo-700">${formatRupiah(grandTotal.totalInv)}</td>
+                      <td class="px-4 py-3 text-right text-emerald-700">${formatRupiah(grandTotal.dibayar)}</td>
+                      <td class="px-4 py-3 text-right text-amber-700">${formatRupiah(grandTotal.piutang)}</td>
+                    </tr>
+                  </tfoot>
+                ` : ''}
+              </table>
+            </div>
+          </div>
+
+          <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm">
+            <div class="flex items-center justify-between mb-3">
+              <h3 class="text-sm font-bold text-slate-900 flex items-center gap-2">
+                <i class="fa-solid fa-bell text-rose-500"></i>
+                Peringatan Jatuh Tempo Invoice (H-2 / Lewat Jatuh Tempo)
+              </h3>
+              <span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold ${invWarnings.length > 0 ? 'bg-rose-100 text-rose-700' : 'bg-emerald-100 text-emerald-700'}">
+                ${invWarnings.length} Peringatan
+              </span>
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
+              ${invWarnings.map(({ inv, diffDays }) => {
+                const isOverdue = diffDays < 0;
+                const badgeCls = isOverdue ? 'bg-rose-100 text-rose-700' : 'bg-amber-100 text-amber-700';
+                const statusText = isOverdue ? `Lewat ${Math.abs(diffDays)} hari` : (diffDays === 0 ? 'Jatuh Tempo Hari Ini' : `H-${diffDays} (${diffDays} hari lagi)`);
+                return `
+                  <div class="flex items-center justify-between p-3 rounded-xl border ${isOverdue ? 'bg-rose-50/50 border-rose-200' : 'bg-amber-50/50 border-amber-200'} text-xs">
+                    <div class="min-w-0 pr-2">
+                      <div class="font-bold text-slate-800 truncate">${inv.NO_INVOICE}</div>
+                      <div class="text-slate-600 truncate">${getCustomerName(inv.ID_CUSTOMER)} • Sisa: <b>${formatRupiah(inv.SISA_TAGIHAN)}</b></div>
+                      <div class="text-[11px] text-slate-500">Jatuh Tempo: ${inv.TANGGAL_JATUH_TEMPO}</div>
+                    </div>
+                    <span class="px-2 py-1 rounded-lg font-bold whitespace-nowrap ${badgeCls}">${statusText}</span>
+                  </div>
+                `;
+              }).join('') || '<div class="sm:col-span-2 lg:col-span-3 text-xs text-emerald-600 font-medium py-2"><i class="fa-solid fa-circle-check mr-1"></i> Tidak ada invoice yang mendekati atau melewati jatuh tempo (H-2).</div>'}
+            </div>
+          </div>
+
+          <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm">
+            <div class="flex items-center justify-between mb-3">
+              <h3 class="text-sm font-bold text-slate-900 flex items-center gap-2">
+                <i class="fa-solid fa-triangle-exclamation text-amber-500"></i>
+                Peringatan Dokumen Armada & Driver (≤ 30 Hari / Kedaluwarsa)
+              </h3>
+              <span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold ${docWarnings.length > 0 ? 'bg-rose-100 text-rose-700' : 'bg-emerald-100 text-emerald-700'}">
+                ${docWarnings.length} Peringatan
+              </span>
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
+              ${docWarnings.map(w => {
+                const isExpired = w.diffDays < 0;
+                const badgeCls = isExpired ? 'bg-rose-100 text-rose-700' : 'bg-amber-100 text-amber-700';
+                const statusText = isExpired ? `Lewat ${Math.abs(w.diffDays)} hari` : (w.diffDays === 0 ? 'Hari ini' : `${w.diffDays} hari lagi`);
+                return `
+                  <div class="flex items-center justify-between p-3 rounded-xl border ${isExpired ? 'bg-rose-50/50 border-rose-200' : 'bg-amber-50/50 border-amber-200'} text-xs">
+                    <div class="min-w-0 pr-2">
+                      <div class="font-bold text-slate-800 truncate">${w.nama} <span class="text-[10px] font-semibold text-slate-500">(${w.kategori})</span></div>
+                      <div class="text-slate-600">Dokumen <b>${w.docLabel}</b> • Exp: ${w.dateStr}</div>
+                    </div>
+                    <span class="px-2 py-1 rounded-lg font-bold whitespace-nowrap ${badgeCls}">${statusText}</span>
+                  </div>
+                `;
+              }).join('') || '<div class="sm:col-span-2 lg:col-span-3 text-xs text-emerald-600 font-medium py-2"><i class="fa-solid fa-circle-check mr-1"></i> Semua dokumen armada & driver masih berlaku (> 30 hari).</div>'}
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+            <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm">
+              <h3 class="text-sm font-bold text-slate-900 mb-3">Delivery Order Terbaru</h3>
+              <div class="space-y-2">
+                ${DB.DO.slice(0, 5).map(d => `
+                  <div class="flex items-center justify-between p-3 rounded-xl bg-slate-50 border border-slate-100 text-xs">
+                    <div>
+                      <div class="font-bold text-slate-800">${d.NO_DO}</div>
+                      <div class="text-slate-500">${getCustomerName(d.ID_CUSTOMER)} • ${getTujuanName(d.ID_TUJUAN)}</div>
+                    </div>
+                    <span class="px-2.5 py-1 rounded-full font-semibold ${d.STATUS === 'Selesai' ? 'bg-emerald-100 text-emerald-700' : 'bg-amber-100 text-amber-700'}">${d.STATUS}</span>
+                  </div>
+                `).join('') || '<div class="text-xs text-slate-400">Belum ada data DO.</div>'}
+              </div>
+            </div>
+
+            <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm">
+              <h3 class="text-sm font-bold text-slate-900 mb-3">Invoice Terbaru</h3>
+              <div class="space-y-2">
+                ${DB.INVOICE.slice(0, 5).map(inv => `
+                  <div class="flex items-center justify-between p-3 rounded-xl bg-slate-50 border border-slate-100 text-xs">
+                    <div>
+                      <div class="font-bold text-slate-800">${inv.NO_INVOICE}</div>
+                      <div class="text-slate-500">${getCustomerName(inv.ID_CUSTOMER)} • ${formatRupiah(inv.TOTAL_INVOICE)}</div>
+                    </div>
+                    <span class="px-2.5 py-1 rounded-full font-semibold ${inv.STATUS === 'Lunas' ? 'bg-emerald-100 text-emerald-700' : 'bg-rose-100 text-rose-700'}">${inv.STATUS}</span>
+                  </div>
+                `).join('') || '<div class="text-xs text-slate-400">Belum ada data Invoice.</div>'}
+              </div>
+            </div>
+          </div>
+        </div>
+      `;
+
+      renderDashboardCharts(pivotRows, filteredInv, filteredDO);
+    }
+
+    function renderDashboardCharts(pivotRows, filteredInv, filteredDO) {
+      if (typeof Chart === 'undefined') return;
+
+      if (dashCharts.bar) dashCharts.bar.destroy();
+      if (dashCharts.pie) dashCharts.pie.destroy();
+      if (dashCharts.doBar) dashCharts.doBar.destroy();
+      if (dashCharts.doPie) dashCharts.doPie.destroy();
+
+      const barCtx = document.getElementById('chart-pivot-bar');
+      if (barCtx) {
+        const topRows = pivotRows.slice(0, 8);
+        dashCharts.bar = new Chart(barCtx, {
+          type: 'bar',
+          data: {
+            labels: topRows.map(r => r.label.length > 18 ? r.label.slice(0, 18) + '...' : r.label),
+            datasets: [
+              {
+                label: 'Total Tagihan (Rp)',
+                data: topRows.map(r => r.totalInv),
+                backgroundColor: '#4f46e5',
+                borderRadius: 6
+              },
+              {
+                label: 'Terbayar (Rp)',
+                data: topRows.map(r => r.dibayar),
+                backgroundColor: '#10b981',
+                borderRadius: 6
+              }
+            ]
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: {
+              legend: { position: 'top', labels: { boxWidth: 12, font: { size: 11 } } }
+            },
+            scales: {
+              y: {
+                beginAtZero: true,
+                ticks: {
+                  font: { size: 10 },
+                  callback: (v) => 'Rp ' + Number(v).toLocaleString('id-ID')
+                }
+              },
+              x: { ticks: { font: { size: 10 } } }
+            }
+          }
+        });
+      }
+
+      const pieCtx = document.getElementById('chart-status-pie');
+      if (pieCtx) {
+        const lunas = filteredInv.filter(x => x.STATUS === 'Lunas').length;
+        const sebagian = filteredInv.filter(x => x.STATUS === 'Sebagian').length;
+        const belum = filteredInv.filter(x => x.STATUS === 'Belum Bayar').length;
+        dashCharts.pie = new Chart(pieCtx, {
+          type: 'doughnut',
+          data: {
+            labels: ['Lunas', 'Sebagian', 'Belum Bayar'],
+            datasets: [{
+              data: [lunas, sebagian, belum],
+              backgroundColor: ['#10b981', '#f59e0b', '#e11d48'],
+              borderWidth: 0
+            }]
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            cutout: '65%',
+            plugins: {
+              legend: { position: 'bottom', labels: { boxWidth: 12, font: { size: 11 } } }
+            }
+          }
+        });
+      }
+
+      const doBarCtx = document.getElementById('chart-do-bar');
+      if (doBarCtx) {
+        const topDoRows = [...pivotRows].sort((a, b) => b.volAktual - a.volAktual).slice(0, 8);
+        dashCharts.doBar = new Chart(doBarCtx, {
+          type: 'bar',
+          data: {
+            labels: topDoRows.map(r => r.label.length > 18 ? r.label.slice(0, 18) + '...' : r.label),
+            datasets: [
+              {
+                label: 'Volume Aktual (Liter)',
+                data: topDoRows.map(r => r.volAktual),
+                backgroundColor: '#f59e0b',
+                borderRadius: 6,
+                yAxisID: 'y'
+              },
+              {
+                label: 'Jumlah DO',
+                data: topDoRows.map(r => r.countDO),
+                type: 'line',
+                borderColor: '#4f46e5',
+                backgroundColor: '#4f46e5',
+                tension: 0.3,
+                yAxisID: 'y1'
+              }
+            ]
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: {
+              legend: { position: 'top', labels: { boxWidth: 12, font: { size: 11 } } }
+            },
+            scales: {
+              y: {
+                type: 'linear',
+                position: 'left',
+                beginAtZero: true,
+                ticks: {
+                  font: { size: 10 },
+                  callback: (v) => Number(v).toLocaleString('id-ID') + ' L'
+                }
+              },
+              y1: {
+                type: 'linear',
+                position: 'right',
+                beginAtZero: true,
+                grid: { drawOnChartArea: false },
+                ticks: { stepSize: 1, font: { size: 10 } }
+              },
+              x: { ticks: { font: { size: 10 } } }
+            }
+          }
+        });
+      }
+
+      const doPieCtx = document.getElementById('chart-do-pie');
+      if (doPieCtx) {
+        const listDO = filteredDO || [];
+        const selesai = listDO.filter(x => x.STATUS === 'Selesai').length;
+        const jalan = listDO.filter(x => x.STATUS === 'Dalam Perjalanan').length;
+        const draft = listDO.filter(x => x.STATUS === 'Draft').length;
+        const batal = listDO.filter(x => x.STATUS === 'Dibatalkan').length;
+        dashCharts.doPie = new Chart(doPieCtx, {
+          type: 'doughnut',
+          data: {
+            labels: ['Selesai', 'Dalam Perjalanan', 'Draft', 'Dibatalkan'],
+            datasets: [{
+              data: [selesai, jalan, draft, batal],
+              backgroundColor: ['#10b981', '#f59e0b', '#64748b', '#e11d48'],
+              borderWidth: 0
+            }]
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            cutout: '65%',
+            plugins: {
+              legend: { position: 'bottom', labels: { boxWidth: 12, font: { size: 11 } } }
+            }
+          }
+        });
+      }
+    }
+
+    function calcLabaRugiData() {
+      const matchDate = (dateStr) => {
+        const d = String(dateStr || '');
+        if (filters.year && !d.startsWith(filters.year)) return false;
+        if (filters.month && d.slice(5, 7) !== filters.month) return false;
+        return true;
+      };
+
+      const invList = (DB.INVOICE || []).filter(x => matchDate(x.TANGGAL_INVOICE));
+      const payList = (DB.PEMBAYARAN || []).filter(x => matchDate(x.TANGGAL_BAYAR));
+      const expList = (DB.PENGELUARAN || []).filter(x => matchDate(x.TANGGAL_BIAYA));
+
+      let totalInvoiceAngkutan = 0;
+      let totalInvoiceLainnya = 0;
+      invList.forEach(inv => {
+        const subManual = (inv.ITEM_MANUAL || []).reduce((s, it) => s + Number(it.nominal || 0), 0);
+        const subTotal = Number(inv.SUBTOTAL !== undefined ? inv.SUBTOTAL : (inv.TOTAL_INVOICE || 0));
+        const subAngkutan = Math.max(0, subTotal - subManual);
+        totalInvoiceAngkutan += subAngkutan;
+        totalInvoiceLainnya += subManual;
+      });
+
+      const totalPendapatan = totalInvoiceAngkutan + totalInvoiceLainnya;
+      const totalKasMasuk = payList.reduce((s, x) => s + Number(x.JUMLAH_BAYAR || 0), 0);
+
+      const hppCategories = ['Uang Jalan', 'Uang Jalan Driver', 'Pembelian BBM'];
+      let totalHPP = 0;
+      let totalBiayaOperasional = 0;
+      const expByCat = {};
+
+      expList.forEach(e => {
+        const nom = Number(e.JUMLAH || 0);
+        const cat = e.KATEGORI || 'Lainnya';
+        expByCat[cat] = (expByCat[cat] || 0) + nom;
+        if (hppCategories.includes(cat) || Boolean(e.ID_DO)) {
+          totalHPP += nom;
+        } else {
+          totalBiayaOperasional += nom;
+        }
+      });
+
+      const labaKotor = totalPendapatan - totalHPP;
+      const labaBersih = labaKotor - totalBiayaOperasional;
+
+      return {
+        totalInvoiceAngkutan,
+        totalInvoiceLainnya,
+        totalPendapatan,
+        totalKasMasuk,
+        totalHPP,
+        labaKotor,
+        totalBiayaOperasional,
+        totalPengeluaran: totalHPP + totalBiayaOperasional,
+        labaBersih,
+        expByCat
+      };
+    }
+
+    function renderLabaRugi(container) {
+      const years = [...new Set([
+        ...(DB.INVOICE || []).map(x => String(x.TANGGAL_INVOICE || '').slice(0, 4)),
+        ...(DB.PEMBAYARAN || []).map(x => String(x.TANGGAL_BAYAR || '').slice(0, 4)),
+        ...(DB.PENGELUARAN || []).map(x => String(x.TANGGAL_BIAYA || '').slice(0, 4))
+      ].filter(Boolean))].sort().reverse();
+
+      const lr = calcLabaRugiData();
+      const monthNames = ['Januari','Februari','Maret','April','Mei','Juni','Juli','Agustus','September','Oktober','November','Desember'];
+
+      container.innerHTML = `
+        <div class="space-y-6">
+          <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm flex flex-wrap items-center justify-between gap-3">
+            <div class="flex flex-wrap items-center gap-2">
+              <select onchange="updateFilter('month', this.value)" class="px-3 py-2 rounded-xl border border-slate-200 text-xs bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                <option value="">Semua Bulan</option>
+                ${['01','02','03','04','05','06','07','08','09','10','11','12'].map((m, i) => `
+                  <option value="${m}" ${filters.month === m ? 'selected' : ''}>${monthNames[i]}</option>
+                `).join('')}
+              </select>
+              <select onchange="updateFilter('year', this.value)" class="px-3 py-2 rounded-xl border border-slate-200 text-xs bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                <option value="">Semua Tahun</option>
+                ${years.map(y => `<option value="${y}" ${filters.year === y ? 'selected' : ''}>${y}</option>`).join('')}
+              </select>
+              <button type="button" onclick="resetFilters()" class="px-3 py-2 rounded-xl border border-slate-200 text-slate-600 hover:bg-slate-50 text-xs font-semibold transition">
+                <i class="fa-solid fa-filter-circle-xmark mr-1"></i> Reset
+              </button>
+            </div>
+            <button onclick="printLabaRugiPDF()" class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold shadow-sm transition flex items-center gap-1.5">
+              <i class="fa-solid fa-file-pdf"></i> Cetak / Simpan PDF
+            </button>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
+            <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm">
+              <div class="text-[11px] font-semibold text-slate-500 uppercase">Invoice Angkutan</div>
+              <div class="text-lg font-extrabold text-indigo-600 mt-1">${formatRupiah(lr.totalInvoiceAngkutan)}</div>
+            </div>
+            <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm">
+              <div class="text-[11px] font-semibold text-slate-500 uppercase">Invoice Item Lainnya</div>
+              <div class="text-lg font-extrabold text-indigo-600 mt-1">${formatRupiah(lr.totalInvoiceLainnya)}</div>
+            </div>
+            <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm">
+              <div class="text-[11px] font-semibold text-slate-500 uppercase">HPP (Langsung/BBM)</div>
+              <div class="text-lg font-extrabold text-rose-600 mt-1">${formatRupiah(lr.totalHPP)}</div>
+            </div>
+            <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm">
+              <div class="text-[11px] font-semibold text-slate-500 uppercase">Laba Kotor</div>
+              <div class="text-lg font-extrabold ${lr.labaKotor >= 0 ? 'text-emerald-600' : 'text-rose-600'} mt-1">${formatRupiah(lr.labaKotor)}</div>
+            </div>
+            <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm">
+              <div class="text-[11px] font-semibold text-slate-500 uppercase">Laba Bersih</div>
+              <div class="text-lg font-extrabold ${lr.labaBersih >= 0 ? 'text-emerald-600' : 'text-rose-600'} mt-1">${formatRupiah(lr.labaBersih)}</div>
+            </div>
+          </div>
+
+          <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm">
+            <h3 class="text-sm font-bold text-slate-900 mb-3">Ringkasan Laporan Laba Rugi</h3>
+            <div class="overflow-x-auto">
+              <table class="w-full text-left text-xs">
+                <tbody class="divide-y divide-slate-100">
+                  <tr><td class="px-4 py-2.5 font-semibold text-slate-700">Total Invoice Angkutan</td><td class="px-4 py-2.5 text-right font-bold text-indigo-600">${formatRupiah(lr.totalInvoiceAngkutan)}</td></tr>
+                  <tr><td class="px-4 py-2.5 font-semibold text-slate-700">Total Invoice Item Lainnya</td><td class="px-4 py-2.5 text-right font-bold text-indigo-600">${formatRupiah(lr.totalInvoiceLainnya)}</td></tr>
+                  <tr class="bg-slate-50"><td class="px-4 py-2.5 font-bold text-slate-900">Total Pendapatan</td><td class="px-4 py-2.5 text-right font-extrabold text-slate-900">${formatRupiah(lr.totalPendapatan)}</td></tr>
+                  <tr><td class="px-4 py-2.5 font-semibold text-slate-700">Harga Pokok Penjualan (HPP)</td><td class="px-4 py-2.5 text-right font-bold text-rose-600">- ${formatRupiah(lr.totalHPP)}</td></tr>
+                  <tr class="bg-emerald-50/50"><td class="px-4 py-2.5 font-bold text-slate-900">Laba Kotor</td><td class="px-4 py-2.5 text-right font-extrabold ${lr.labaKotor >= 0 ? 'text-emerald-700' : 'text-rose-700'}">${formatRupiah(lr.labaKotor)}</td></tr>
+                  <tr><td class="px-4 py-2.5 font-semibold text-slate-700">Biaya Operasional & Umum Lainnya</td><td class="px-4 py-2.5 text-right font-bold text-rose-600">- ${formatRupiah(lr.totalBiayaOperasional)}</td></tr>
+                  <tr class="bg-indigo-50/70"><td class="px-4 py-3 font-extrabold text-slate-900 uppercase">Laba / Rugi Bersih</td><td class="px-4 py-3 text-right font-extrabold text-sm ${lr.labaBersih >= 0 ? 'text-emerald-700' : 'text-rose-700'}">${formatRupiah(lr.labaBersih)}</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm">
+            <h3 class="text-sm font-bold text-slate-900 mb-3">Rincian Pengeluaran per Kategori</h3>
+            <div class="overflow-x-auto">
+              <table class="w-full text-left text-xs">
+                <thead class="bg-slate-50 text-slate-600 uppercase">
+                  <tr>
+                    <th class="px-4 py-3">Kategori</th>
+                    <th class="px-4 py-3 text-right">Total Nominal</th>
+                  </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-100">
+                  ${Object.entries(lr.expByCat).map(([cat, nom]) => `
+                    <tr>
+                      <td class="px-4 py-3 font-semibold text-slate-800">${cat}</td>
+                      <td class="px-4 py-3 text-right font-bold text-rose-600">${formatRupiah(nom)}</td>
+                    </tr>
+                  `).join('') || '<tr><td colspan="2" class="px-4 py-6 text-center text-slate-400">Tidak ada pengeluaran pada periode ini.</td></tr>'}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function printLabaRugiPDF() {
+      const s = DB.SETTINGS || DEFAULT_DB.SETTINGS;
+      const lr = calcLabaRugiData();
+
+      const monthNames = ['Januari','Februari','Maret','April','Mei','Juni','Juli','Agustus','September','Oktober','November','Desember'];
+      const periodeParts = [];
+      if (filters.month) periodeParts.push(monthNames[parseInt(filters.month, 10) - 1]);
+      if (filters.year) periodeParts.push(filters.year);
+      const periodeText = periodeParts.length > 0 ? periodeParts.join(' ') : 'Keseluruhan';
+      const tglCetak = new Date().toLocaleDateString('id-ID', { day: '2-digit', month: 'long', year: 'numeric' });
+
+      const html = `
+        <div style="font-family: 'Inter', Arial, sans-serif; color: #0f172a; padding: 16px;">
+          <div style="border-bottom: 2px solid #1e293b; padding-bottom: 10px; margin-bottom: 16px; display: flex; justify-content: space-between; align-items: flex-end;">
+            <div style="display: flex; align-items: center; gap: 10px;">
+              ${s.APP_LOGO ? `<img src="${s.APP_LOGO}" alt="Logo" style="width: 40px; height: 40px; object-fit: contain;" />` : ''}
+              <div>
+                <h1 style="margin: 0; font-size: 18px; font-weight: 800; color: #0d730d;">PT NADHIF RAHMAT ENERGI</h1>
+                <p style="margin: 2px 0 0; font-size: 10px; color: #000000;">Jl. Lettu Karim Kadir, Perum Mitra Permai Blok A No. 8, Karangjaya, Gandus , Palembang, Sumatera selatan 30149</p>
+              </div>
+            </div>
+            <div style="text-align: right;">
+              <h2 style="margin: 0; font-size: 14px; font-weight: 700; color: #4f46e5;">LAPORAN LABA RUGI</h2>
+              <p style="margin: 2px 0 0; font-size: 10px; color: #334155; font-weight: 600;">Periode: ${periodeText}</p>
+              <p style="margin: 2px 0 0; font-size: 10px; color: #64748b;">Tanggal Cetak: ${tglCetak}</p>
+            </div>
+          </div>
+
+          <table style="width: 100%; border-collapse: collapse; font-size: 11px; margin-bottom: 16px;">
+            <tr><td style="padding: 7px 8px; border: 1px solid #cbd5e1; font-weight: 600;">Total Invoice Angkutan</td><td style="padding: 7px 8px; border: 1px solid #cbd5e1; text-align: right; font-weight: 700;">${formatRupiah(lr.totalInvoiceAngkutan)}</td></tr>
+            <tr><td style="padding: 7px 8px; border: 1px solid #cbd5e1; font-weight: 600;">Total Invoice Item Lainnya</td><td style="padding: 7px 8px; border: 1px solid #cbd5e1; text-align: right; font-weight: 700;">${formatRupiah(lr.totalInvoiceLainnya)}</td></tr>
+            <tr style="background-color: #f8fafc;"><td style="padding: 7px 8px; border: 1px solid #cbd5e1; font-weight: 800;">Total Pendapatan</td><td style="padding: 7px 8px; border: 1px solid #cbd5e1; text-align: right; font-weight: 800;">${formatRupiah(lr.totalPendapatan)}</td></tr>
+            <tr><td style="padding: 7px 8px; border: 1px solid #cbd5e1; font-weight: 600;">Harga Pokok Penjualan (HPP)</td><td style="padding: 7px 8px; border: 1px solid #cbd5e1; text-align: right; font-weight: 700; color: #e11d48;">- ${formatRupiah(lr.totalHPP)}</td></tr>
+            <tr style="background-color: #ecfdf5;"><td style="padding: 7px 8px; border: 1px solid #cbd5e1; font-weight: 800;">LABA KOTOR</td><td style="padding: 7px 8px; border: 1px solid #cbd5e1; text-align: right; font-weight: 800;">${formatRupiah(lr.labaKotor)}</td></tr>
+            <tr><td style="padding: 7px 8px; border: 1px solid #cbd5e1; font-weight: 600;">Biaya Operasional & Umum Lainnya</td><td style="padding: 7px 8px; border: 1px solid #cbd5e1; text-align: right; font-weight: 700; color: #e11d48;">- ${formatRupiah(lr.totalBiayaOperasional)}</td></tr>
+            <tr style="background-color: #eef2ff;"><td style="padding: 8px; border: 1px solid #cbd5e1; font-weight: 800;">LABA / RUGI BERSIH</td><td style="padding: 8px; border: 1px solid #cbd5e1; text-align: right; font-weight: 800;">${formatRupiah(lr.labaBersih)}</td></tr>
+          </table>
+
+          <h3 style="font-size: 12px; font-weight: 700; margin-bottom: 8px;">Rincian Pengeluaran per Kategori</h3>
+          <table style="width: 100%; border-collapse: collapse; font-size: 11px;">
+            <thead>
+              <tr style="background-color: #f1f5f9;">
+                <th style="padding: 7px; border: 1px solid #cbd5e1; text-align: left;">Kategori</th>
+                <th style="padding: 7px; border: 1px solid #cbd5e1; text-align: right;">Total Nominal</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${Object.entries(lr.expByCat).map(([cat, nom]) => `
+                <tr>
+                  <td style="padding: 6px; border: 1px solid #cbd5e1;">${cat}</td>
+                  <td style="padding: 6px; border: 1px solid #cbd5e1; text-align: right;">${formatRupiah(nom)}</td>
+                </tr>
+              `).join('') || '<tr><td colspan="2" style="padding: 10px; border: 1px solid #cbd5e1; text-align: center;">Tidak ada pengeluaran.</td></tr>'}
+            </tbody>
+          </table>
+        </div>
+      `;
+
+      showToast('Menyiapkan PDF Laba Rugi...', 'info');
+      html2pdf().set({
+        margin: 10,
+        filename: `Laporan_Laba_Rugi_${periodeText.replace(/\s+/g, '_')}.pdf`,
+        image: { type: 'jpeg', quality: 0.98 },
+        html2canvas: { scale: 2 },
+        jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' }
+      }).from(html).save().then(() => {
+        showToast('PDF Laporan Laba Rugi berhasil diunduh!');
+      });
+    }
+
+    function renderAuditModule(container) {
+      container.innerHTML = `
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+          <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+            <div class="p-4 border-b border-slate-100 font-bold text-sm text-slate-900">Riwayat Aktivitas Data</div>
+            <div class="max-h-[500px] overflow-y-auto divide-y divide-slate-100 text-xs">
+              ${(DB.AUDIT_LOG || []).map(a => `
+                <div class="p-3.5 hover:bg-slate-50">
+                  <div class="flex justify-between font-bold text-slate-800">
+                    <span>[${a.AKSI}] ${a.MODUL} (${a.ID_REFERENSI})</span>
+                    <span class="text-slate-400 font-normal">${a.WAKTU}</span>
+                  </div>
+                  <div class="text-slate-600 mt-0.5">${a.DESKRIPSI} • oleh <b>${a.USERNAME}</b></div>
+                </div>
+              `).join('') || '<div class="p-6 text-center text-slate-400">Belum ada aktivitas.</div>'}
+            </div>
+          </div>
+
+          <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+            <div class="p-4 border-b border-slate-100 font-bold text-sm text-slate-900">Riwayat Login Pengguna</div>
+            <div class="max-h-[500px] overflow-y-auto divide-y divide-slate-100 text-xs">
+              ${(DB.LOG_LOGIN || []).map(l => `
+                <div class="p-3.5 hover:bg-slate-50 flex justify-between items-center">
+                  <div>
+                    <div class="font-bold text-slate-800">${l.NAMA} (@${l.USERNAME})</div>
+                    <div class="text-slate-500">Role: ${l.ROLE} • ${l.KETERANGAN}</div>
+                  </div>
+                  <div class="text-right">
+                    <span class="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700 font-semibold">${l.STATUS_LOGIN}</span>
+                    <div class="text-[11px] text-slate-400 mt-0.5">${l.WAKTU_LOGIN}</div>
+                  </div>
+                </div>
+              `).join('') || '<div class="p-6 text-center text-slate-400">Belum ada riwayat login.</div>'}
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderTableModule(container, cfg) {
+      const list = DB[cfg.tableKey] || [];
+      const years = [...new Set(list.map(x => String((cfg.dateKey ? x[cfg.dateKey] : x.CREATED_AT) || '').slice(0, 4)).filter(Boolean))].sort().reverse();
+      const monthNames = ['Januari','Februari','Maret','April','Mei','Juni','Juli','Agustus','September','Oktober','November','Desember'];
+
+      const filtered = list.filter(row => {
+        if (filters.search) {
+          const q = filters.search.toLowerCase();
+          const matchSearch = Object.values(row).some(v => String(v || '').toLowerCase().includes(q));
+          if (!matchSearch) return false;
+        }
+        if (filters.customer && cfg.hasCustomerFilter && row.ID_CUSTOMER !== filters.customer) return false;
+        if (filters.tujuan && cfg.hasTujuanFilter && row.ID_TUJUAN !== filters.tujuan) return false;
+        if (filters.status && cfg.statusOptions && row.STATUS !== filters.status) return false;
+        if ((filters.month || filters.year) && (cfg.dateKey || row.CREATED_AT)) {
+          const d = String((cfg.dateKey ? row[cfg.dateKey] : row.CREATED_AT) || '');
+          if (filters.year && !d.startsWith(filters.year)) return false;
+          if (filters.month && d.slice(5, 7) !== filters.month) return false;
+        }
+        return true;
+      });
+
+      const allowAdd = canCRUD(currentModule);
+
+      container.innerHTML = `
+        <div class="space-y-4">
+          <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm flex flex-wrap items-center justify-between gap-3">
+            <div class="flex flex-wrap items-center gap-2 flex-1">
+              <div class="relative min-w-[200px] flex-1 max-w-xs">
+                <i class="fa-solid fa-magnifying-glass absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 text-xs"></i>
+                <input type="text" value="${filters.search}" oninput="updateFilter('search', this.value)" placeholder="Cari data..."
+                  class="w-full pl-8 pr-3 py-2 rounded-xl border border-slate-200 text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+              </div>
+              <select onchange="updateFilter('month', this.value)" class="px-3 py-2 rounded-xl border border-slate-200 text-xs bg-white">
+                <option value="">Semua Bulan</option>
+                ${['01','02','03','04','05','06','07','08','09','10','11','12'].map((m, i) => `<option value="${m}" ${filters.month === m ? 'selected' : ''}>${monthNames[i]}</option>`).join('')}
+              </select>
+              <select onchange="updateFilter('year', this.value)" class="px-3 py-2 rounded-xl border border-slate-200 text-xs bg-white">
+                <option value="">Semua Tahun</option>
+                ${years.map(y => `<option value="${y}" ${filters.year === y ? 'selected' : ''}>${y}</option>`).join('')}
+              </select>
+              ${cfg.hasCustomerFilter ? `
+                <select onchange="updateFilter('customer', this.value)" class="px-3 py-2 rounded-xl border border-slate-200 text-xs bg-white">
+                  <option value="">Semua Customer</option>
+                  ${(DB.MASTER_CUSTOMER || []).map(c => `<option value="${c.ID_CUSTOMER}" ${filters.customer === c.ID_CUSTOMER ? 'selected' : ''}>${c.NAMA_CUSTOMER}</option>`).join('')}
+                </select>
+              ` : ''}
+              ${cfg.hasTujuanFilter ? `
+                <select onchange="updateFilter('tujuan', this.value)" class="px-3 py-2 rounded-xl border border-slate-200 text-xs bg-white">
+                  <option value="">Semua Tujuan</option>
+                  ${(DB.MASTER_TUJUAN || []).map(t => `<option value="${t.ID_TUJUAN}" ${filters.tujuan === t.ID_TUJUAN ? 'selected' : ''}>${t.NAMA_TUJUAN}</option>`).join('')}
+                </select>
+              ` : ''}
+              ${cfg.statusOptions ? `
+                <select onchange="updateFilter('status', this.value)" class="px-3 py-2 rounded-xl border border-slate-200 text-xs bg-white">
+                  <option value="">Semua Status</option>
+                  ${cfg.statusOptions.map(st => `<option value="${st}" ${filters.status === st ? 'selected' : ''}>${st}</option>`).join('')}
+                </select>
+              ` : ''}
+              <button type="button" onclick="resetFilters()" class="px-3 py-2 rounded-xl border border-slate-200 text-slate-600 hover:bg-slate-50 text-xs font-semibold transition">
+                <i class="fa-solid fa-filter-circle-xmark mr-1"></i> Reset
+              </button>
+            </div>
+
+            <div class="flex items-center gap-2">
+              <button onclick="printModulePDF()" class="px-4 py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs font-semibold shadow-sm transition flex items-center gap-1.5">
+                <i class="fa-solid fa-file-pdf text-rose-600"></i> Cetak / PDF
+              </button>
+              ${allowAdd ? `
+                <button onclick="${currentModule === 'invoice' ? 'openInvoiceModal()' : 'openFormModal()'}" class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold shadow-sm transition flex items-center gap-1.5">
+                  <i class="fa-solid fa-plus"></i> ${currentModule === 'invoice' ? 'Buat Invoice' : 'Tambah Data'}
+                </button>
+              ` : ''}
+            </div>
+          </div>
+
+          <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+            <div class="overflow-x-auto">
+              <table class="w-full text-left text-xs">
+                <thead class="bg-slate-50 text-slate-600 uppercase">
+                  <tr>
+                    <th class="px-4 py-3 text-center w-12">No</th>
+                    ${cfg.columns.map(c => `<th class="px-4 py-3">${c.label}</th>`).join('')}
+                    <th class="px-4 py-3 text-right">Aksi</th>
+                  </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-100">
+                  ${filtered.map((row, idx) => {
+                    const rowId = row[cfg.idKey];
+                    return `
+                      <tr class="hover:bg-slate-50/70">
+                        <td class="px-4 py-3 text-center text-slate-500 font-semibold">${idx + 1}</td>
+                        ${cfg.columns.map(c => {
+                          const raw = row[c.key];
+                          if (c.type === 'badge') {
+                            const cls = (raw === 'Aktif' || raw === 'Selesai' || raw === 'Lunas') ? 'bg-emerald-100 text-emerald-700' :
+                                        (raw === 'Sebagian' || raw === 'Dalam Perjalanan' || raw === 'Maintenance') ? 'bg-amber-100 text-amber-700' :
+                                        'bg-rose-100 text-rose-700';
+                            return `<td class="px-4 py-3"><span class="px-2.5 py-0.5 rounded-full font-semibold ${cls}">${raw || '-'}</span></td>`;
+                          }
+                          const val = c.format ? c.format(raw, row) : (raw ?? '-');
+                          return `<td class="px-4 py-3 font-medium text-slate-800">${val}</td>`;
+                        }).join('')}
+                        <td class="px-4 py-3 text-right whitespace-nowrap space-x-1">
+                          <button onclick="openDetailModal('${rowId}')" class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold transition" title="Rincian">
+                            <i class="fa-solid fa-eye"></i>
+                          </button>
+                          ${canEditRow(currentModule, row) ? `
+                            <button onclick="openFormModal('${rowId}')" class="px-2.5 py-1 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-600 font-semibold transition" title="Edit">
+                              <i class="fa-solid fa-pen"></i>
+                            </button>
+                          ` : ''}
+                          ${canDeleteRow(currentModule, row) ? `
+                            <button onclick="confirmDelete('${rowId}')" class="px-2.5 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-600 font-semibold transition" title="Hapus">
+                              <i class="fa-solid fa-trash"></i>
+                            </button>
+                          ` : ''}
+                        </td>
+                      </tr>
+                    `;
+                  }).join('') || `<tr><td colspan="${cfg.columns.length + 2}" class="px-4 py-8 text-center text-slate-400">Tidak ada data yang sesuai.</td></tr>`}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function openFormModal(id = null) {
+      const cfg = MODULE_CONFIG[currentModule];
+      if (!cfg) return;
+      editingId = id;
+      const existing = id ? (DB[cfg.tableKey] || []).find(x => x[cfg.idKey] === id) : null;
+      document.getElementById('form-modal-title').textContent = existing ? `Edit ${cfg.title}` : `Tambah ${cfg.title}`;
+      const container = document.getElementById('form-fields-container');
+      const today = new Date().toISOString().slice(0, 10);
+
+      container.innerHTML = cfg.fields.map(f => {
+        let val = existing ? (existing[f.key] ?? '') : '';
+        if (!existing && f.autoPrefix) val = generateNextId(cfg.tableKey, cfg.idKey, f.autoPrefix);
+        if (!existing && f.type === 'date' && f.required) val = today;
+        if (!existing && currentModule === 'do' && f.key === 'NO_DO') {
+          const nextId = generateNextId('DO', 'ID_DO', 'DO-');
+          val = `DO/NRE/${today.slice(0,4)}/${today.slice(5,7)}/${nextId.slice(3)}`;
+        }
+
+        const colSpan = f.full ? 'sm:col-span-2' : '';
+        const isAutoId = Boolean(f.autoPrefix);
+        const ro = (f.readonly || isAutoId || (existing && f.key === cfg.idKey)) ? 'readonly class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm bg-slate-100 cursor-not-allowed"' : 'class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"';
+        const req = f.required ? 'required' : '';
+
+        let inputHtml = '';
+        if (f.type === 'select') {
+          inputHtml = `<select id="fld-${f.key}" ${req} class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm bg-white">${f.options.map(o => `<option value="${o}" ${val === o ? 'selected' : ''}>${o}</option>`).join('')}</select>`;
+        } else if (f.type === 'select_customer') {
+          const onChg = currentModule === 'do' ? 'onchange="onDOCustomerChange()"' : '';
+          inputHtml = `<select id="fld-${f.key}" ${req} ${onChg} class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm bg-white"><option value="">-- Pilih Customer --</option>${DB.MASTER_CUSTOMER.filter(c => c.STATUS === 'Aktif').map(c => `<option value="${c.ID_CUSTOMER}" ${val === c.ID_CUSTOMER ? 'selected' : ''}>${c.NAMA_CUSTOMER}</option>`).join('')}</select>`;
+        } else if (f.type === 'select_tujuan_by_customer') {
+          const custId = existing ? existing.ID_CUSTOMER : '';
+          const opts = custId ? DB.MASTER_TUJUAN.filter(t => t.ID_CUSTOMER === custId && t.STATUS === 'Aktif') : DB.MASTER_TUJUAN.filter(t => t.STATUS === 'Aktif');
+          inputHtml = `<select id="fld-${f.key}" ${req} class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm bg-white"><option value="">-- Pilih Tujuan --</option>${opts.map(t => `<option value="${t.ID_TUJUAN}" ${val === t.ID_TUJUAN ? 'selected' : ''}>${t.NAMA_TUJUAN}</option>`).join('')}</select>`;
+        } else if (f.type === 'select_produk') {
+          inputHtml = `<select id="fld-${f.key}" ${req} class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm bg-white"><option value="">-- Pilih Produk --</option>${DB.MASTER_PRODUK.filter(p => p.STATUS === 'Aktif').map(p => `<option value="${p.ID_PRODUK}" ${val === p.ID_PRODUK ? 'selected' : ''}>${p.NAMA_PRODUK}</option>`).join('')}</select>`;
+        } else if (f.type === 'select_kendaraan') {
+          inputHtml = `<select id="fld-${f.key}" ${req} onchange="onDOKendaraanChange()" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm bg-white"><option value="">-- Pilih Armada --</option>${DB.MASTER_KENDARAAN.filter(k => k.STATUS === 'Aktif').map(k => `<option value="${k.NO_POLISI}" ${val === k.NO_POLISI ? 'selected' : ''}>${k.NO_POLISI} (${formatNumber(k.KAPASITAS)} L)</option>`).join('')}</select>`;
+        } else if (f.type === 'select_driver') {
+          inputHtml = `<select id="fld-${f.key}" ${req} class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm bg-white"><option value="">-- Pilih Driver --</option>${DB.MASTER_DRIVER.filter(d => d.STATUS === 'Aktif').map(d => `<option value="${d.ID_DRIVER}" ${val === d.ID_DRIVER ? 'selected' : ''}>${d.NAMA_DRIVER}</option>`).join('')}</select>`;
+        } else if (f.type === 'select_do_optional') {
+          inputHtml = `<select id="fld-${f.key}" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm bg-white"><option value="">-- Umum / Tanpa DO --</option>${DB.DO.map(d => `<option value="${d.ID_DO}" ${val === d.ID_DO ? 'selected' : ''}>${d.NO_DO} - ${getTujuanName(d.ID_TUJUAN)}</option>`).join('')}</select>`;
+        } else if (f.type === 'select_invoice') {
+          inputHtml = `<select id="fld-${f.key}" ${req} onchange="validatePembayaran()" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm bg-white"><option value="">-- Pilih Invoice --</option>${DB.INVOICE.filter(inv => inv.STATUS !== 'Lunas' || val === inv.ID_INVOICE).map(inv => `<option value="${inv.ID_INVOICE}" ${val === inv.ID_INVOICE ? 'selected' : ''}>${inv.NO_INVOICE} (Sisa: ${formatRupiah(inv.SISA_TAGIHAN)})</option>`).join('')}</select>`;
+        } else {
+          const extra = f.key === 'JUMLAH_BAYAR' ? 'oninput="validatePembayaran()"' : (f.key === 'JUMLAH_AKTUAL' ? 'oninput="validateDOAktual()"' : '');
+          inputHtml = `<input type="${f.type || 'text'}" id="fld-${f.key}" value="${val}" ${req} ${f.step ? `step="${f.step}"` : ''} ${extra} ${ro} />`;
+        }
+
+        const payWarn = (currentModule === 'pembayaran' && f.key === 'JUMLAH_BAYAR')
+          ? `<div id="pay-warning" class="hidden mt-1.5 p-2 rounded-lg bg-rose-50 border border-rose-200 text-[11px] font-semibold text-rose-700 flex items-center gap-1.5"><i class="fa-solid fa-circle-exclamation"></i><span></span></div>`
+          : '';
+
+        const doWarn = (currentModule === 'do' && f.key === 'JUMLAH_AKTUAL')
+          ? `<div id="do-aktual-warning" class="hidden mt-1.5 p-2 rounded-lg bg-rose-50 border border-rose-200 text-[11px] font-semibold text-rose-700 flex items-center gap-1.5"><i class="fa-solid fa-circle-exclamation"></i><span></span></div>`
+          : '';
+
+        return `<div class="${colSpan}"><label class="block text-xs font-semibold text-slate-600 mb-1">${f.label}</label>${inputHtml}${payWarn}${doWarn}</div>`;
+      }).join('');
+
+      document.getElementById('dynamic-form').onsubmit = handleFormSubmit;
+      document.getElementById('form-modal').classList.remove('hidden');
+      document.getElementById('form-modal').classList.add('flex');
+    }
+
+    function onDOCustomerChange() {
+      const custId = document.getElementById('fld-ID_CUSTOMER')?.value || '';
+      const tujEl = document.getElementById('fld-ID_TUJUAN');
+      if (!tujEl) return;
+      const opts = custId ? DB.MASTER_TUJUAN.filter(t => t.ID_CUSTOMER === custId && t.STATUS === 'Aktif') : [];
+      tujEl.innerHTML = `<option value="">-- Pilih Tujuan --</option>` + opts.map(t => `<option value="${t.ID_TUJUAN}">${t.NAMA_TUJUAN}</option>`).join('');
+    }
+
+    function onDOKendaraanChange() {
+      const nopol = document.getElementById('fld-ID_KENDARAAN')?.value || '';
+      const k = DB.MASTER_KENDARAAN.find(x => x.NO_POLISI === nopol);
+      const km = document.getElementById('fld-KAPASITAS_MOBIL');
+      const kt = document.getElementById('fld-KAPASITAS_TANGKI');
+      if (km) km.value = k ? k.KAPASITAS : '';
+      if (kt) kt.value = k ? k.LUAS_TANGKI : '';
+      validateDOAktual();
+    }
+
+    function validateDOAktual() {
+      const ktEl = document.getElementById('fld-KAPASITAS_TANGKI');
+      const kmEl = document.getElementById('fld-KAPASITAS_MOBIL');
+      const aktEl = document.getElementById('fld-JUMLAH_AKTUAL');
+      const warnEl = document.getElementById('do-aktual-warning');
+      if (!aktEl || !warnEl) return true;
+
+      const kapasitas = Number(ktEl?.value || kmEl?.value || 0);
+      const aktual = Number(aktEl.value || 0);
+
+      if (kapasitas > 0 && aktual > kapasitas) {
+        warnEl.querySelector('span').textContent = `Jumlah aktual (${formatNumber(aktual)} L) tidak boleh melebihi kapasitas tangki (${formatNumber(kapasitas)} L)!`;
+        warnEl.classList.remove('hidden');
+        aktEl.classList.add('border-rose-500', 'focus:ring-rose-500');
+        return false;
+      } else {
+        warnEl.classList.add('hidden');
+        aktEl.classList.remove('border-rose-500', 'focus:ring-rose-500');
+        return true;
+      }
+    }
+
+    function toggleInvoiceJatuhTempo() {
+      const cb = document.getElementById('inv-no-tempo');
+      const tempoEl = document.getElementById('inv-tempo');
+      if (!cb || !tempoEl) return;
+      if (cb.checked) {
+        tempoEl.value = '';
+        tempoEl.disabled = true;
+        tempoEl.classList.add('bg-slate-100', 'cursor-not-allowed');
+      } else {
+        tempoEl.disabled = false;
+        tempoEl.classList.remove('bg-slate-100', 'cursor-not-allowed');
+        if (!tempoEl.value) tempoEl.value = document.getElementById('inv-tgl')?.value || new Date().toISOString().slice(0, 10);
+      }
+    }
+
+    function openInvoiceModal() {
+      editingId = null;
+      const nextId = generateNextId('INVOICE', 'ID_INVOICE', 'INV-');
+      const today = new Date().toISOString().slice(0, 10);
+      const nextNo = `INV/NRE/${today.slice(0,4)}/${today.slice(5,7)}/${nextId.slice(4)}`;
+      document.getElementById('form-modal-title').textContent = 'Buat Invoice Baru';
+      const container = document.getElementById('form-fields-container');
+      container.innerHTML = `
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 mb-1">ID Invoice</label>
+          <input type="text" id="inv-id" value="${nextId}" readonly class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm bg-slate-100 cursor-not-allowed" />
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 mb-1">No. Invoice</label>
+          <input type="text" id="inv-no" value="${nextNo}" required class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm" />
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 mb-1">Tanggal Invoice</label>
+          <input type="date" id="inv-tgl" value="${today}" required class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm" />
+        </div>
+        <div>
+          <div class="flex items-center justify-between mb-1">
+            <label class="block text-xs font-semibold text-slate-600">Jatuh Tempo (Opsional)</label>
+            <label class="flex items-center gap-1.5 text-[11px] text-slate-500 cursor-pointer">
+              <input type="checkbox" id="inv-no-tempo" onchange="toggleInvoiceJatuhTempo()" class="rounded" />
+              <span>Tanpa Jatuh Tempo</span>
+            </label>
+          </div>
+          <input type="date" id="inv-tempo" value="${today}" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm" />
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 mb-1">Customer</label>
+          <select id="inv-cust" required onchange="onInvoiceCustomerChange()" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm">
+            <option value="">-- Pilih Customer --</option>
+            ${DB.MASTER_CUSTOMER.filter(c => c.STATUS === 'Aktif').map(c => `<option value="${c.ID_CUSTOMER}">${c.NAMA_CUSTOMER}</option>`).join('')}
+          </select>
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 mb-1">Tujuan Pengiriman</label>
+          <select id="inv-tujuan" onchange="onInvoiceTujuanChange()" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm">
+            <option value="">-- Semua Tujuan --</option>
+          </select>
+        </div>
+
+        <div class="sm:col-span-2">
+          <label class="block text-xs font-semibold text-slate-600 mb-1.5">Sumber Tagihan</label>
+          <div class="grid grid-cols-3 gap-2">
+            <label class="cursor-pointer">
+              <input type="radio" name="inv-mode" value="do" checked onchange="onInvoiceModeChange()" class="peer hidden" />
+              <div class="py-2 px-3 rounded-xl border border-slate-200 text-center text-xs font-semibold text-slate-600 peer-checked:bg-indigo-600 peer-checked:text-white peer-checked:border-indigo-600 transition">Pilih DO</div>
+            </label>
+            <label class="cursor-pointer">
+              <input type="radio" name="inv-mode" value="manual" onchange="onInvoiceModeChange()" class="peer hidden" />
+              <div class="py-2 px-3 rounded-xl border border-slate-200 text-center text-xs font-semibold text-slate-600 peer-checked:bg-indigo-600 peer-checked:text-white peer-checked:border-indigo-600 transition">Item Manual</div>
+            </label>
+            <label class="cursor-pointer">
+              <input type="radio" name="inv-mode" value="both" onchange="onInvoiceModeChange()" class="peer hidden" />
+              <div class="py-2 px-3 rounded-xl border border-slate-200 text-center text-xs font-semibold text-slate-600 peer-checked:bg-indigo-600 peer-checked:text-white peer-checked:border-indigo-600 transition">Keduanya</div>
+            </label>
+          </div>
+        </div>
+
+        <div id="inv-do-section" class="sm:col-span-2">
+          <label class="block text-xs font-semibold text-slate-600 mb-1">Pilih DO Customer & Tujuan</label>
+          <div id="inv-do-list" class="p-3 rounded-xl border border-slate-200 bg-slate-50 max-h-36 overflow-y-auto text-xs text-slate-500">Pilih customer terlebih dahulu...</div>
+        </div>
+
+        <div id="inv-manual-section" class="sm:col-span-2 hidden space-y-2">
+          <div class="flex items-center justify-between">
+            <label class="block text-xs font-semibold text-slate-600">Daftar Item Manual</label>
+            <button type="button" onclick="addManualItemRow()" class="px-2.5 py-1 rounded-lg bg-indigo-50 text-indigo-600 hover:bg-indigo-100 text-[11px] font-semibold transition">
+              + Tambah Item
+            </button>
+          </div>
+          <div class="grid grid-cols-12 gap-2 px-1 text-[10px] font-bold uppercase text-slate-500">
+            <div class="col-span-5">Deskripsi Item / Jasa</div>
+            <div class="col-span-2">Qty</div>
+            <div class="col-span-4">Harga Satuan (Rp)</div>
+            <div class="col-span-1 text-center">Aksi</div>
+          </div>
+          <div id="inv-manual-list" class="space-y-2"></div>
+        </div>
+
+        <div class="sm:col-span-2 space-y-2">
+          <div class="flex items-center justify-between">
+            <label class="block text-xs font-semibold text-slate-600">Pengaturan Pajak</label>
+            <button type="button" onclick="addCustomTaxRow()" class="px-2.5 py-1 rounded-lg bg-indigo-50 text-indigo-600 hover:bg-indigo-100 text-[11px] font-semibold transition">
+              + Tambah Pajak
+            </button>
+          </div>
+          <div id="inv-tax-list" class="space-y-2"></div>
+        </div>
+
+        <div class="sm:col-span-2 p-4 rounded-xl bg-slate-50 border border-slate-200 space-y-1.5 text-xs">
+          <div class="font-bold text-slate-800 border-b border-slate-200 pb-1.5 mb-2">Ringkasan Tagihan</div>
+          <div class="flex justify-between text-slate-600"><span>Subtotal DO:</span><span id="sum-do" class="font-semibold">Rp 0</span></div>
+          <div class="flex justify-between text-slate-600"><span>Subtotal Item Manual:</span><span id="sum-manual" class="font-semibold">Rp 0</span></div>
+          <div class="flex justify-between text-slate-800 font-bold border-t border-slate-200 pt-1.5"><span>Total Subtotal (DPP):</span><span id="sum-dpp">Rp 0</span></div>
+          <div id="sum-tax-details" class="space-y-1 text-slate-600"></div>
+          <div class="flex justify-between items-center border-t border-slate-300 pt-2 mt-1">
+            <span class="font-bold text-slate-900 text-sm">Total Tagihan Invoice:</span>
+            <span id="inv-total-preview" class="text-base font-extrabold text-indigo-700">Rp 0</span>
+          </div>
+        </div>
+
+        <div class="sm:col-span-2">
+          <label class="block text-xs font-semibold text-slate-600 mb-1">Keterangan</label>
+          <input type="text" id="inv-ket" placeholder="Catatan tagihan..." class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm" />
+        </div>
+      `;
+      addCustomTaxRow('PPn', 11, false);
+      document.getElementById('dynamic-form').onsubmit = handleInvoiceSubmit;
+      document.getElementById('form-modal').classList.remove('hidden');
+      document.getElementById('form-modal').classList.add('flex');
+    }
+
+    function onInvoiceModeChange() {
+      const mode = document.querySelector('input[name="inv-mode"]:checked')?.value || 'do';
+      const doSec = document.getElementById('inv-do-section');
+      const manSec = document.getElementById('inv-manual-section');
+      if (doSec) doSec.classList.toggle('hidden', mode === 'manual');
+      if (manSec) {
+        manSec.classList.toggle('hidden', mode === 'do');
+        if ((mode === 'manual' || mode === 'both') && document.querySelectorAll('.inv-manual-row').length === 0) {
+          addManualItemRow();
+        }
+      }
+      recalcInvoiceTotal();
+    }
+
+    function addManualItemRow() {
+      const list = document.getElementById('inv-manual-list');
+      if (!list) return;
+      const row = document.createElement('div');
+      row.className = 'inv-manual-row grid grid-cols-12 gap-2 items-center';
+      row.innerHTML = `
+        <input type="text" placeholder="Nama item / jasa" class="inv-man-desc col-span-5 px-3 py-2 rounded-xl border border-slate-200 text-xs" />
+        <input type="number" step="any" min="1" placeholder="Qty" value="1" oninput="recalcInvoiceTotal()" class="inv-man-qty col-span-2 px-2.5 py-2 rounded-xl border border-slate-200 text-xs" />
+        <input type="number" min="0" placeholder="Harga (Rp)" value="0" oninput="recalcInvoiceTotal()" class="inv-man-harga col-span-4 px-3 py-2 rounded-xl border border-slate-200 text-xs" />
+        <button type="button" onclick="this.parentElement.remove(); recalcInvoiceTotal();" class="col-span-1 py-2 rounded-xl bg-rose-50 text-rose-600 hover:bg-rose-100 text-xs font-bold">×</button>
+      `;
+      list.appendChild(row);
+    }
+
+    function addCustomTaxRow(nama = '', persen = 0, isPph = false) {
+      const list = document.getElementById('inv-tax-list');
+      if (!list) return;
+      const row = document.createElement('div');
+      row.className = 'inv-tax-row grid grid-cols-12 gap-2 items-center';
+      row.innerHTML = `
+        <input type="text" placeholder="Nama Pajak (misal: PPn / PPh 23)" value="${nama}" oninput="recalcInvoiceTotal()" class="inv-tax-name col-span-5 px-3 py-2 rounded-xl border border-slate-200 text-xs" />
+        <input type="number" step="any" placeholder="%" value="${persen}" oninput="recalcInvoiceTotal()" class="inv-tax-pct col-span-3 px-3 py-2 rounded-xl border border-slate-200 text-xs" />
+        <select onchange="recalcInvoiceTotal()" class="inv-tax-type col-span-3 px-2 py-2 rounded-xl border border-slate-200 text-xs">
+          <option value="add" ${!isPph ? 'selected' : ''}>+ Penambah</option>
+          <option value="sub" ${isPph ? 'selected' : ''}>- Pemotong (PPh)</option>
+        </select>
+        <button type="button" onclick="this.parentElement.remove(); recalcInvoiceTotal();" class="col-span-1 py-2 rounded-xl bg-rose-50 text-rose-600 hover:bg-rose-100 text-xs font-bold">×</button>
+      `;
+      list.appendChild(row);
+      recalcInvoiceTotal();
+    }
+
+    function onInvoiceCustomerChange() {
+      const custId = document.getElementById('inv-cust')?.value || '';
+      const tujEl = document.getElementById('inv-tujuan');
+      if (tujEl) {
+        const opts = custId ? DB.MASTER_TUJUAN.filter(t => t.ID_CUSTOMER === custId && t.STATUS === 'Aktif') : [];
+        tujEl.innerHTML = `<option value="">-- Semua Tujuan --</option>` + opts.map(t => `<option value="${t.ID_TUJUAN}">${t.NAMA_TUJUAN} (${t.KOTA})</option>`).join('');
+      }
+      onInvoiceTujuanChange();
+    }
+
+    function onInvoiceTujuanChange() {
+      const custId = document.getElementById('inv-cust')?.value || '';
+      const tujId = document.getElementById('inv-tujuan')?.value || '';
+      const box = document.getElementById('inv-do-list');
+      if (!box) return;
+      if (!custId) {
+        box.innerHTML = 'Pilih customer terlebih dahulu...';
+        recalcInvoiceTotal();
+        return;
+      }
+      const invoicedDOIds = new Set();
+      (DB.INVOICE || []).forEach(inv => {
+        if (Array.isArray(inv.DAFTAR_DO)) {
+          inv.DAFTAR_DO.forEach(doId => invoicedDOIds.add(doId));
+        }
+      });
+      const dos = DB.DO.filter(d =>
+        d.ID_CUSTOMER === custId &&
+        (!tujId || d.ID_TUJUAN === tujId) &&
+        d.STATUS === 'Selesai' &&
+        !invoicedDOIds.has(d.ID_DO)
+      );
+      if (dos.length === 0) {
+        box.innerHTML = 'Tidak ada DO berstatus Selesai yang belum dibuatkan invoice untuk customer dan tujuan ini.';
+      } else {
+        box.innerHTML = `
+          <label class="flex items-center justify-between pb-2 mb-2 border-b border-slate-200 cursor-pointer font-bold text-indigo-700">
+            <span class="flex items-center gap-2">
+              <input type="checkbox" id="inv-do-select-all" class="rounded" onchange="toggleAllInvoiceDO(this.checked)" />
+              <span>Pilih Semua DO (${dos.length})</span>
+            </span>
+          </label>
+        ` + dos.map(d => {
+          const tuj = DB.MASTER_TUJUAN.find(t => t.ID_TUJUAN === d.ID_TUJUAN);
+          const ongkos = tuj ? Number(tuj.ONGKOS_ANGKUT || 0) : 0;
+          const kap = Number(d.KAPASITAS_TANGKI || d.KAPASITAS_MOBIL || 0);
+          const nilai = kap * ongkos;
+          return `
+            <label class="flex items-center justify-between py-1 cursor-pointer">
+              <span class="flex items-center gap-2">
+                <input type="checkbox" class="inv-do-cb rounded" value="${d.ID_DO}" data-nilai="${nilai}" onchange="onSingleInvoiceDOChange()" />
+                <span class="font-semibold text-slate-700">${d.NO_DO}</span> (${formatNumber(kap)} L)
+              </span>
+              <span class="font-bold text-slate-800">${formatRupiah(nilai)}</span>
+            </label>
+          `;
+        }).join('');
+      }
+      recalcInvoiceTotal();
+    }
+
+    function toggleAllInvoiceDO(checked) {
+      document.querySelectorAll('.inv-do-cb').forEach(cb => {
+        cb.checked = checked;
+      });
+      recalcInvoiceTotal();
+    }
+
+    function onSingleInvoiceDOChange() {
+      const all = document.querySelectorAll('.inv-do-cb');
+      const checked = document.querySelectorAll('.inv-do-cb:checked');
+      const selectAllEl = document.getElementById('inv-do-select-all');
+      if (selectAllEl && all.length > 0) {
+        selectAllEl.checked = (all.length === checked.length);
+      }
+      recalcInvoiceTotal();
+    }
+
+    function recalcInvoiceTotal() {
+      const mode = document.querySelector('input[name="inv-mode"]:checked')?.value || 'do';
+      let subDO = 0;
+      if (mode === 'do' || mode === 'both') {
+        document.querySelectorAll('.inv-do-cb:checked').forEach(cb => {
+          subDO += Number(cb.dataset.nilai || 0);
+        });
+      }
+      let subManual = 0;
+      if (mode === 'manual' || mode === 'both') {
+        document.querySelectorAll('.inv-manual-row').forEach(row => {
+          const qty = Number(row.querySelector('.inv-man-qty')?.value || 0);
+          const harga = Number(row.querySelector('.inv-man-harga')?.value || 0);
+          subManual += qty * harga;
+        });
+      }
+      const dpp = subDO + subManual;
+
+      let totalPajak = 0;
+      let taxHtml = '';
+      document.querySelectorAll('.inv-tax-row').forEach(row => {
+        const nama = row.querySelector('.inv-tax-name')?.value.trim() || 'Pajak';
+        const pct = Number(row.querySelector('.inv-tax-pct')?.value || 0);
+        const isPph = row.querySelector('.inv-tax-type')?.value === 'sub';
+        if (pct > 0) {
+          const nom = Math.round(dpp * (pct / 100)) * (isPph ? -1 : 1);
+          totalPajak += nom;
+          taxHtml += `<div class="flex justify-between"><span>${nama} (${pct}%):</span><span class="font-semibold ${isPph ? 'text-rose-600' : 'text-emerald-600'}">${isPph ? '-' : '+'}${formatRupiah(Math.abs(nom))}</span></div>`;
+        }
+      });
+
+      const total = dpp + totalPajak;
+      const elDo = document.getElementById('sum-do');
+      const elMan = document.getElementById('sum-manual');
+      const elDpp = document.getElementById('sum-dpp');
+      const elTax = document.getElementById('sum-tax-details');
+      const elTot = document.getElementById('inv-total-preview');
+      if (elDo) elDo.textContent = formatRupiah(subDO);
+      if (elMan) elMan.textContent = formatRupiah(subManual);
+      if (elDpp) elDpp.textContent = formatRupiah(dpp);
+      if (elTax) elTax.innerHTML = taxHtml;
+      if (elTot) elTot.textContent = formatRupiah(total);
+    }
+
+    function handleInvoiceSubmit(e) {
+      e.preventDefault();
+      const id = document.getElementById('inv-id').value;
+      const no = document.getElementById('inv-no').value.trim();
+      const tgl = document.getElementById('inv-tgl').value;
+      const noTempo = document.getElementById('inv-no-tempo')?.checked;
+      const tempo = noTempo ? '' : (document.getElementById('inv-tempo')?.value || '');
+      const cust = document.getElementById('inv-cust').value;
+      const tuj = document.getElementById('inv-tujuan')?.value || '';
+      const ket = document.getElementById('inv-ket').value.trim();
+      const mode = document.querySelector('input[name="inv-mode"]:checked')?.value || 'do';
+
+      const daftarDO = [];
+      let subDO = 0;
+      if (mode === 'do' || mode === 'both') {
+        document.querySelectorAll('.inv-do-cb:checked').forEach(cb => {
+          daftarDO.push(cb.value);
+          subDO += Number(cb.dataset.nilai || 0);
+        });
+      }
+
+      const itemManual = [];
+      let subManual = 0;
+      if (mode === 'manual' || mode === 'both') {
+        document.querySelectorAll('.inv-manual-row').forEach(row => {
+          const desc = row.querySelector('.inv-man-desc')?.value.trim() || 'Item Manual';
+          const qty = Number(row.querySelector('.inv-man-qty')?.value || 0);
+          const harga = Number(row.querySelector('.inv-man-harga')?.value || 0);
+          const nom = qty * harga;
+          if (nom > 0) {
+            itemManual.push({ deskripsi: desc, qty, harga, nominal: nom });
+            subManual += nom;
+          }
+        });
+      }
+
+      const subtotal = subDO + subManual;
+      const pajakList = [];
+      let totalPajak = 0;
+      document.querySelectorAll('.inv-tax-row').forEach(row => {
+        const nama = row.querySelector('.inv-tax-name')?.value.trim() || 'Pajak';
+        const pct = Number(row.querySelector('.inv-tax-pct')?.value || 0);
+        const isPph = row.querySelector('.inv-tax-type')?.value === 'sub';
+        if (pct > 0) {
+          const nom = Math.round(subtotal * (pct / 100)) * (isPph ? -1 : 1);
+          pajakList.push({ nama, persen: pct, nominal: nom, isPph });
+          totalPajak += nom;
+        }
+      });
+      const totalInvoice = subtotal + totalPajak;
+
+      DB.INVOICE.unshift({
+        ID_INVOICE: id,
+        NO_INVOICE: no,
+        TANGGAL_INVOICE: tgl,
+        ID_CUSTOMER: cust,
+        ID_TUJUAN: tuj,
+        DAFTAR_DO: daftarDO,
+        ITEM_MANUAL: itemManual,
+        SUBTOTAL: subtotal,
+        PAJAK_LIST: pajakList,
+        TOTAL_PAJAK: totalPajak,
+        TOTAL_INVOICE: totalInvoice,
+        TANGGAL_JATUH_TEMPO: tempo,
+        TOTAL_DIBAYAR: 0,
+        SISA_TAGIHAN: totalInvoice,
+        STATUS: 'Belum Bayar',
+        KETERANGAN: ket,
+        DIBUAT_OLEH: currentUser ? currentUser.USERNAME : 'system',
+        CREATED_AT: new Date().toISOString().slice(0, 10)
+      });
+      saveDB();
+      addAuditLog('CREATE', 'INVOICE', id, `Membuat invoice ${no} senilai ${formatRupiah(totalInvoice)}`);
+      showToast('Invoice berhasil dibuat!');
+      document.getElementById('dynamic-form').onsubmit = handleFormSubmit;
+      closeFormModal();
+      renderModule();
+    }
+
+    function closeDetailModal() {
+      document.getElementById('detail-modal').classList.add('hidden');
+      document.getElementById('detail-modal').classList.remove('flex');
+    }
+
+    function openHistoryModal(mod, id) {
+      const titleEl = document.getElementById('detail-modal-title');
+      const bodyEl = document.getElementById('detail-modal-body');
+      if (!titleEl || !bodyEl) return;
+
+      let dos = [];
+      let invs = [];
+      let headerTitle = '';
+
+      if (mod === 'kendaraan') {
+        headerTitle = `Riwayat Pengiriman Armada: ${id}`;
+        dos = (DB.DO || []).filter(d => d.ID_KENDARAAN === id);
+      } else if (mod === 'driver') {
+        headerTitle = `Riwayat Pengiriman Driver: ${getDriverName(id)}`;
+        dos = (DB.DO || []).filter(d => d.ID_DRIVER === id);
+      } else if (mod === 'customer') {
+        headerTitle = `Riwayat Pengiriman & Invoice: ${getCustomerName(id)}`;
+        dos = (DB.DO || []).filter(d => d.ID_CUSTOMER === id);
+        invs = (DB.INVOICE || []).filter(inv => inv.ID_CUSTOMER === id);
+      } else if (mod === 'tujuan') {
+        headerTitle = `Riwayat Pengiriman & Invoice: ${getTujuanName(id)}`;
+        dos = (DB.DO || []).filter(d => d.ID_TUJUAN === id);
+        const doIdsForTujuan = new Set(dos.map(d => d.ID_DO));
+        invs = (DB.INVOICE || []).filter(inv =>
+          inv.ID_TUJUAN === id ||
+          (Array.isArray(inv.DAFTAR_DO) && inv.DAFTAR_DO.some(doId => doIdsForTujuan.has(doId)))
+        );
+      }
+
+      titleEl.textContent = headerTitle;
+
+      const doSection = `
+        <div>
+          <div class="flex items-center justify-between mb-2">
+            <h4 class="text-xs font-bold uppercase tracking-wider text-slate-700">Daftar Pengiriman / DO (${dos.length})</h4>
+          </div>
+          <div class="overflow-x-auto border border-slate-200 rounded-xl">
+            <table class="w-full text-left text-xs">
+              <thead class="bg-slate-50 text-slate-600 uppercase">
+                <tr>
+                  <th class="px-3 py-2">No. DO</th>
+                  <th class="px-3 py-2">Tanggal</th>
+                  <th class="px-3 py-2">Customer</th>
+                  <th class="px-3 py-2">Tujuan</th>
+                  <th class="px-3 py-2 text-right">Aktual</th>
+                  <th class="px-3 py-2">Status</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-slate-100">
+                ${dos.map(d => `
+                  <tr class="hover:bg-slate-50">
+                    <td class="px-3 py-2 font-bold text-slate-800">${d.NO_DO}</td>
+                    <td class="px-3 py-2 text-slate-600">${d.TANGGAL_DO}</td>
+                    <td class="px-3 py-2 text-slate-700">${getCustomerName(d.ID_CUSTOMER)}</td>
+                    <td class="px-3 py-2 text-slate-700">${getTujuanName(d.ID_TUJUAN)}</td>
+                    <td class="px-3 py-2 text-right font-semibold">${formatNumber(d.JUMLAH_AKTUAL)} L</td>
+                    <td class="px-3 py-2">
+                      <span class="px-2 py-0.5 rounded-full text-[10px] font-semibold ${d.STATUS === 'Selesai' ? 'bg-emerald-100 text-emerald-700' : 'bg-amber-100 text-amber-700'}">${d.STATUS}</span>
+                    </td>
+                  </tr>
+                `).join('') || '<tr><td colspan="6" class="px-3 py-4 text-center text-slate-400">Belum ada riwayat pengiriman.</td></tr>'}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      `;
+
+      const invSection = (mod === 'customer' || mod === 'tujuan') ? `
+        <div class="pt-2">
+          <div class="flex items-center justify-between mb-2">
+            <h4 class="text-xs font-bold uppercase tracking-wider text-slate-700">Daftar Invoice (${invs.length})</h4>
+          </div>
+          <div class="overflow-x-auto border border-slate-200 rounded-xl">
+            <table class="w-full text-left text-xs">
+              <thead class="bg-slate-50 text-slate-600 uppercase">
+                <tr>
+                  <th class="px-3 py-2">No. Invoice</th>
+                  <th class="px-3 py-2">Tanggal</th>
+                  <th class="px-3 py-2 text-right">Total</th>
+                  <th class="px-3 py-2 text-right">Dibayar</th>
+                  <th class="px-3 py-2 text-right">Sisa</th>
+                  <th class="px-3 py-2">Status</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-slate-100">
+                ${invs.map(inv => `
+                  <tr class="hover:bg-slate-50">
+                    <td class="px-3 py-2 font-bold text-slate-800">${inv.NO_INVOICE}</td>
+                    <td class="px-3 py-2 text-slate-600">${inv.TANGGAL_INVOICE}</td>
+                    <td class="px-3 py-2 text-right font-semibold text-indigo-600">${formatRupiah(inv.TOTAL_INVOICE)}</td>
+                    <td class="px-3 py-2 text-right text-emerald-600">${formatRupiah(inv.TOTAL_DIBAYAR)}</td>
+                    <td class="px-3 py-2 text-right font-semibold text-amber-600">${formatRupiah(inv.SISA_TAGIHAN)}</td>
+                    <td class="px-3 py-2">
+                      <span class="px-2 py-0.5 rounded-full text-[10px] font-semibold ${inv.STATUS === 'Lunas' ? 'bg-emerald-100 text-emerald-700' : (inv.STATUS === 'Sebagian' ? 'bg-amber-100 text-amber-700' : 'bg-rose-100 text-rose-700')}">${inv.STATUS}</span>
+                    </td>
+                  </tr>
+                `).join('') || '<tr><td colspan="6" class="px-3 py-4 text-center text-slate-400">Belum ada data invoice.</td></tr>'}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      ` : '';
+
+      bodyEl.innerHTML = doSection + invSection;
+      document.getElementById('detail-modal').classList.remove('hidden');
+      document.getElementById('detail-modal').classList.add('flex');
+    }
+
+    function closeFormModal() {
+      document.getElementById('form-modal').classList.add('hidden');
+      document.getElementById('form-modal').classList.remove('flex');
+    }
+
+    function handleFormSubmit(e) {
+      e.preventDefault();
+      const cfg = MODULE_CONFIG[currentModule];
+      if (!cfg) return;
+
+      const record = {};
+      cfg.fields.forEach(f => {
+        const el = document.getElementById(`fld-${f.key}`);
+        if (!el) return;
+        record[f.key] = f.type === 'number' ? Number(el.value || 0) : el.value.trim();
+      });
+
+      if (currentModule === 'do' && record.KAPASITAS_TANGKI > 0 && record.JUMLAH_AKTUAL > record.KAPASITAS_TANGKI) {
+        showToast(`Jumlah aktual (${formatNumber(record.JUMLAH_AKTUAL)} L) melebihi kapasitas tangki (${formatNumber(record.KAPASITAS_TANGKI)} L)!`, 'error');
+        return;
+      }
+
+      if (currentModule === 'pembayaran' && record.ID_INVOICE) {
+        const maxBayar = getMaxPayableForInvoice(record.ID_INVOICE);
+        if (record.JUMLAH_BAYAR > maxBayar) {
+          showToast(`Jumlah bayar melebihi sisa tagihan! Yang harus ditagihkan: ${formatRupiah(maxBayar)}`, 'error');
+          validatePembayaran();
+          return;
+        }
+      }
+
+      const list = DB[cfg.tableKey] || [];
+      if (editingId) {
+        const idx = list.findIndex(x => x[cfg.idKey] === editingId);
+        if (idx !== -1) {
+          DB[cfg.tableKey][idx] = { ...list[idx], ...record };
+          addAuditLog('UPDATE', currentModule.toUpperCase(), editingId, `Memperbarui data ${editingId}`);
+          showToast('Data berhasil diperbarui!');
+        }
+      } else {
+        const newId = record[cfg.idKey];
+        if (list.some(x => x[cfg.idKey] === newId)) {
+          showToast(`ID ${newId} sudah digunakan!`, 'error');
+          return;
+        }
+        record.CREATED_AT = new Date().toISOString().slice(0, 10);
+        if (currentModule === 'do') record.DIBUAT_OLEH = currentUser ? currentUser.USERNAME : 'system';
+        if (currentModule === 'pengeluaran' || currentModule === 'pembayaran') {
+          record.DICATAT_OLEH = currentUser ? currentUser.USERNAME : 'system';
+        }
+        DB[cfg.tableKey].unshift(record);
+        addAuditLog('CREATE', currentModule.toUpperCase(), newId, `Menambahkan data ${newId}`);
+        showToast('Data berhasil ditambahkan!');
+      }
+
+      if (currentModule === 'do') {
+        const doId = editingId || record.ID_DO;
+        const tujuanNama = getTujuanName(record.ID_TUJUAN);
+        const deskripsiUangJalan = `Uang Jalan ke ${tujuanNama}`;
+        const expIdx = DB.PENGELUARAN.findIndex(x => x.ID_DO === doId);
+        if (Number(record.BIAYA_OPERASIONAL || 0) > 0) {
+          if (expIdx !== -1) {
+            DB.PENGELUARAN[expIdx].TANGGAL_BIAYA = record.TANGGAL_DO;
+            DB.PENGELUARAN[expIdx].DESKRIPSI = deskripsiUangJalan;
+            DB.PENGELUARAN[expIdx].JUMLAH = Number(record.BIAYA_OPERASIONAL);
+          } else {
+            DB.PENGELUARAN.unshift({
+              ID_BIAYA: generateNextId('PENGELUARAN', 'ID_BIAYA', 'EXP-'),
+              ID_DO: doId,
+              TANGGAL_BIAYA: record.TANGGAL_DO,
+              KATEGORI: 'Uang Jalan Driver',
+              DESKRIPSI: deskripsiUangJalan,
+              JUMLAH: Number(record.BIAYA_OPERASIONAL),
+              DICATAT_OLEH: currentUser ? currentUser.USERNAME : 'system',
+              CREATED_AT: new Date().toISOString().slice(0, 10)
+            });
+          }
+        } else if (expIdx !== -1) {
+          DB.PENGELUARAN.splice(expIdx, 1);
+        }
+      }
+
+      if (currentModule === 'pembayaran' && record.ID_INVOICE) {
+        const inv = DB.INVOICE.find(x => x.ID_INVOICE === record.ID_INVOICE);
+        if (inv) {
+          const totalBayar = DB.PEMBAYARAN
+            .filter(p => p.ID_INVOICE === inv.ID_INVOICE)
+            .reduce((s, p) => s + Number(p.JUMLAH_BAYAR || 0), 0);
+          inv.TOTAL_DIBAYAR = totalBayar;
+          inv.SISA_TAGIHAN = Math.max(0, Number(inv.TOTAL_INVOICE || 0) - totalBayar);
+          inv.STATUS = inv.SISA_TAGIHAN <= 0 ? 'Lunas' : (totalBayar > 0 ? 'Sebagian' : 'Belum Bayar');
+        }
+      }
+
+      saveDB();
+      closeFormModal();
+      renderModule();
+    }
+
+    function closeConfirmModal() {
+      document.getElementById('confirm-modal').classList.add('hidden');
+      document.getElementById('confirm-modal').classList.remove('flex');
+    }
+
+    function confirmDelete(id) {
+      const cfg = MODULE_CONFIG[currentModule];
+      if (!cfg) return;
+      document.getElementById('confirm-modal-text').textContent = `Hapus data ${id}?`;
+      document.getElementById('confirm-delete-btn').onclick = () => {
+        DB[cfg.tableKey] = DB[cfg.tableKey].filter(x => x[cfg.idKey] !== id);
+        if (currentModule === 'do') {
+          DB.PENGELUARAN = DB.PENGELUARAN.filter(p => !(p.ID_DO === id && p.KATEGORI === 'Uang Jalan Driver'));
+        }
+        saveDB();
+        addAuditLog('DELETE', currentModule.toUpperCase(), id, `Menghapus data ${id}`);
+        showToast('Data berhasil dihapus!', 'info');
+        closeConfirmModal();
+        renderModule();
+      };
+      document.getElementById('confirm-modal').classList.remove('hidden');
+      document.getElementById('confirm-modal').classList.add('flex');
+    }
+
+    function printModulePDF() {
+      const cfg = MODULE_CONFIG[currentModule];
+      if (!cfg) return;
+      const s = DB.SETTINGS || DEFAULT_DB.SETTINGS;
+      const list = (DB[cfg.tableKey] || []).filter(row => {
+        if (filters.search) {
+          const q = filters.search.toLowerCase();
+          const matchSearch = Object.values(row).some(v => String(v || '').toLowerCase().includes(q));
+          if (!matchSearch) return false;
+        }
+        if (filters.customer && cfg.hasCustomerFilter) {
+          if (row.ID_CUSTOMER !== filters.customer) return false;
+        }
+        if (filters.tujuan && cfg.hasTujuanFilter) {
+          if (row.ID_TUJUAN !== filters.tujuan) return false;
+        }
+        if (filters.status && cfg.statusOptions) {
+          if (row.STATUS !== filters.status) return false;
+        }
+        if ((filters.month || filters.year) && (cfg.dateKey || row.CREATED_AT)) {
+          const d = String((cfg.dateKey ? row[cfg.dateKey] : row.CREATED_AT) || '');
+          if (filters.year && !d.startsWith(filters.year)) return false;
+          if (filters.month && d.slice(5, 7) !== filters.month) return false;
+        }
+        return true;
+      });
+      const tglCetak = new Date().toLocaleDateString('id-ID', { day: '2-digit', month: 'long', year: 'numeric' });
+      const monthNames = ['Jan','Feb','Mar','Apr','Mei','Jun','Jul','Agu','Sep','Okt','Nov','Des'];
+      const activeFilters = [];
+      if (filters.month) activeFilters.push(`Bulan: ${monthNames[parseInt(filters.month, 10) - 1]}`);
+      if (filters.year) activeFilters.push(`Tahun: ${filters.year}`);
+      if (filters.customer && cfg.hasCustomerFilter) activeFilters.push(`Customer: ${getCustomerName(filters.customer)}`);
+      if (filters.tujuan && cfg.hasTujuanFilter) activeFilters.push(`Tujuan: ${getTujuanName(filters.tujuan)}`);
+      if (filters.status && cfg.statusOptions) activeFilters.push(`Status: ${filters.status}`);
+      if (filters.search) activeFilters.push(`Cari: "${filters.search}"`);
+      const filterText = activeFilters.length > 0 ? activeFilters.join(' | ') : 'Semua Data';
+
+      const html = `
+        <div style="font-family: 'Inter', Arial, sans-serif; color: #0f172a; padding: 16px;">
+          <div style="border-bottom: 2px solid #1e293b; padding-bottom: 10px; margin-bottom: 16px; display: flex; justify-content: space-between; align-items: flex-end;">
+            <div style="display: flex; align-items: center; gap: 10px;">
+              ${s.APP_LOGO ? `<img src="${s.APP_LOGO}" alt="Logo" style="width: 40px; height: 40px; object-fit: contain;" />` : ''}
+              <div>
+                <h1 style="margin: 0; font-size: 18px; font-weight: 800; color: #0d730d;">PT NADHIF RAHMAT ENERGI</h1>
+                <p style="margin: 2px 0 0; font-size: 10px; color: #000000;">Jl. Lettu Karim Kadir, Perum Mitra Permai Blok A No. 8, Karangjaya, Gandus , Palembang, Sumatera selatan 30149</p>
+              </div>
+            </div>
+            <div style="text-align: right;">
+              <h2 style="margin: 0; font-size: 14px; font-weight: 700; color: #4f46e5;">LAPORAN ${cfg.title.toUpperCase()}</h2>
+              <p style="margin: 2px 0 0; font-size: 10px; color: #334155; font-weight: 600;">Filter: ${filterText}</p>
+              <p style="margin: 2px 0 0; font-size: 10px; color: #64748b;">Tanggal Cetak: ${tglCetak} | Total Data: ${list.length}</p>
+            </div>
+          </div>
+
+          <table style="width: 100%; border-collapse: collapse; font-size: 10px;">
+            <thead>
+              <tr style="background-color: #f1f5f9;">
+                <th style="padding: 7px 6px; border: 1px solid #cbd5e1; text-align: center;">No</th>
+                ${cfg.columns.map(c => `<th style="padding: 7px 6px; border: 1px solid #cbd5e1; text-align: left;">${c.label}</th>`).join('')}
+              </tr>
+            </thead>
+            <tbody>
+              ${list.map((row, idx) => `
+                <tr>
+                  <td style="padding: 6px; border: 1px solid #cbd5e1; text-align: center;">${idx + 1}</td>
+                  ${cfg.columns.map(c => {
+                    const raw = row[c.key];
+                    const val = c.format ? c.format(raw, row) : (raw ?? '-');
+                    return `<td style="padding: 6px; border: 1px solid #cbd5e1;">${val}</td>`;
+                  }).join('')}
+                </tr>
+              `).join('') || `<tr><td colspan="${cfg.columns.length + 1}" style="padding: 12px; border: 1px solid #cbd5e1; text-align: center;">Tidak ada data.</td></tr>`}
+            </tbody>
+          </table>
+
+          <div style="display: flex; justify-content: flex-end; margin-top: 30px; font-size: 10px; text-align: center;">
+            <div style="width: 30%;">
+              <p style="margin-bottom: 45px;">Dicetak Oleh,</p>
+              <p style="border-top: 1px solid #94a3b8; padding-top: 4px; font-weight: 600;">${currentUser ? currentUser.NAMA : 'Admin'}</p>
+            </div>
+          </div>
+        </div>
+      `;
+
+      showToast('Menyiapkan file PDF...', 'info');
+      html2pdf().set({
+        margin: 10,
+        filename: `Laporan_${cfg.title.replace(/[^a-zA-Z0-9]/g, '_')}_${new Date().toISOString().slice(0, 10)}.pdf`,
+        image: { type: 'jpeg', quality: 0.98 },
+        html2canvas: { scale: 2 },
+        jsPDF: { unit: 'mm', format: 'a4', orientation: 'landscape' }
+      }).from(html).save().then(() => {
+        showToast(`PDF Laporan ${cfg.title} berhasil diunduh!`);
+      });
+    }
+  </script>
+</body>
+</html>
